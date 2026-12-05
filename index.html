@@ -236,7 +236,14 @@ body.output.idlecursor{cursor:none}
 .stage.bg-video{background:#000}.stage.bg-video .vbg{display:block}
 .vbg video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;opacity:0;transition:opacity .85s ease}
 .vbg video.on{opacity:1}
-.stage.bg-video .telop .title,.stage.bg-video .telop .work,.stage.bg-video .telop .artist,.stage.bg-video .intro .v,.stage.bg-video .intro .k{text-shadow:0 0 .07em rgba(0,0,0,.95),0 0 .22em rgba(0,0,0,.85),0 .05em .5em rgba(0,0,0,.75)}
+.stage.bg-video .telop .title,.stage.bg-video .telop .work,.stage.bg-video .telop .artist,.stage.bg-video .intro .v,.stage.bg-video .intro .k{text-shadow:0 0 .03em #000,0 0 .07em rgba(0,0,0,.95),0 0 .22em rgba(0,0,0,.85),0 .05em .5em rgba(0,0,0,.75)}
+/* on an effect video (bright / white ones especially) a soft dark shade sits behind the telop so the white text stays
+   readable; it fades in with the telop and out when it is taken off. Strength: setting 「文字の後ろの影」 */
+.scrim{position:absolute;inset:0;z-index:1;pointer-events:none;opacity:0;transition:opacity .6s ease;display:none;
+  background:linear-gradient(to top,rgba(0,0,0,.9) 0%,rgba(0,0,0,.74) 28%,rgba(0,0,0,.38) 48%,rgba(0,0,0,0) 68%)}
+.stage.bg-video .scrim{display:block}
+.stage.lay-center .scrim,.stage.tel-intro .scrim{background:radial-gradient(ellipse 62% 48% at 50% 50%,rgba(0,0,0,.82) 0%,rgba(0,0,0,.64) 45%,rgba(0,0,0,.28) 72%,rgba(0,0,0,0) 100%)}
+.stage.tel-on .scrim{opacity:var(--scrim,.85)}
 .pvsel{display:flex;align-items:center;gap:8px;width:100%;font-size:12.5px;color:var(--mute)}
 .pvsel span{flex:0 0 auto;width:2.6em}
 .pvsel select{flex:1 1 auto;min-width:0;background:var(--raise);border:1px solid var(--line);border-radius:7px;padding:5px 8px;color:var(--ink);font-size:12.5px}
@@ -329,7 +336,7 @@ details.tool .inner{display:flex;flex-direction:column;gap:10px;margin-top:12px}
   <header class="bar">
     <div class="brand"><i></i>Effect&amp;Telop VJ-System</div>
     <span class="status" id="status">読み込み中…</span>
-    <span class="kbd" title="アプリのバージョン">V3.21</span>
+    <span class="kbd" title="アプリのバージョン">V3.22</span>
     <span class="spacer"></span>
     <span class="kbd">全画面中 <b>Space</b>表示/消去 <b>N</b>注意事項 <b>A</b>案内 <b>1</b><b>2</b>固定案内 <b>Esc</b>戻る</span>
     <button class="gear" id="setOpen" type="button" title="設定（表示・動画・案内・注意事項・曲データ）" aria-label="設定を開く" aria-haspopup="dialog">
@@ -480,6 +487,7 @@ details.tool .inner{display:flex;flex-direction:column;gap:10px;margin-top:12px}
           <div class="stage bg-grad" id="stage">
             <span class="onair" id="onair">STANDBY</span>
             <div class="vbg" id="vbg"><video muted playsinline loop preload="auto" disablepictureinpicture></video><video muted playsinline loop preload="auto" disablepictureinpicture></video></div>
+            <div class="scrim" id="scrim"></div>
             <div class="fx" id="fx"></div>
             <div class="announce pos-top" id="announce" hidden><div class="ap" id="aOut"></div></div>
             <div class="notice" id="notice" hidden><div class="np"><h3 id="nTitle"></h3><ul id="nList"></ul></div></div>
@@ -573,6 +581,8 @@ details.tool .inner{display:flex;flex-direction:column;gap:10px;margin-top:12px}
               <option value="1.2">大</option>
               <option value="1.45">特大</option>
             </select></div>
+          <div class="field"><label for="s-scrim">文字の後ろの影（エフェクト動画のとき）</label>
+            <select id="s-scrim"><option value="0">なし</option><option value="0.55">弱め</option><option value="0.85" selected>標準</option><option value="1">強め</option></select></div>
           <div class="field"><label for="s-idle">表示中の動き</label>
             <select id="s-idle">
               <option value="1">動かす（標準）</option>
@@ -1783,12 +1793,14 @@ details.tool .inner{display:flex;flex-direction:column;gap:10px;margin-top:12px}
       fillTelop(s); fillIntro(s);
       curPattern = nextPattern;
       lastPattern = curPattern; lastSongId = s.id;
+      const introMs = INTRO_MS();
       shown = true; phase = "intro"; setAir(opts.test);
+      $("#stage").classList.add("tel-on"); $("#stage").classList.toggle("tel-intro", !!introMs);
       if (!opts.test) addHistory(s);
       // first the centred "Title> / NOW PLAYING> / Artist>" card, then the telop motion
-      const introMs = INTRO_MS();
       done(introMs ? [playIntro(introMs)] : []).then(() => {
         if (token !== playToken || !shown) return;
+        $("#stage").classList.remove("tel-intro");
         phase = "main"; entering = true;
         done(pattern(curPattern).in(els())).then(() => {
           if (token !== playToken) return;
@@ -1845,6 +1857,7 @@ details.tool .inner{display:flex;flex-direction:column;gap:10px;margin-top:12px}
     if (!OUTPUT && !airTest) aaOnHide();
     const token = ++playToken;
     shown = false;
+    $("#stage").classList.remove("tel-on", "tel-intro");
     if (!PREVIEW) { vHide(); curVideo = null; }
     setAir();
     stopIdle();
@@ -2064,13 +2077,14 @@ details.tool .inner{display:flex;flex-direction:column;gap:10px;margin-top:12px}
     pvPost({ type: "try", song: plainSong(s), pattern: peekPattern(s.id), video: peekVideo(s) });
     $(".pvbox").classList.add("trying"); clearTimeout($(".pvbox")._t); $(".pvbox")._t = setTimeout(() => $(".pvbox").classList.remove("trying"), 10600);
   });
-  ["#s-layout", "#s-bg", "#s-auto", "#s-intro", "#s-anim", "#s-idle", "#s-loop", "#s-font", "#s-wsize", "#s-tsize"].forEach(s => $(s).addEventListener("change", applyStage));
-  const SET_IDS = ["s-layout", "s-bg", "s-intro", "s-anim", "s-idle", "s-loop", "s-font", "s-wsize", "s-tsize"];
+  ["#s-layout", "#s-bg", "#s-auto", "#s-intro", "#s-scrim", "#s-anim", "#s-idle", "#s-loop", "#s-font", "#s-wsize", "#s-tsize"].forEach(s => $(s).addEventListener("change", applyStage));
+  const SET_IDS = ["s-layout", "s-bg", "s-intro", "s-scrim", "s-anim", "s-idle", "s-loop", "s-font", "s-wsize", "s-tsize"];
   function stageSettings() { const o = {}; SET_IDS.forEach(id => o[id] = $("#" + id).value); return o; }
   function applyStage() {
     $("#stage").dataset.font = $("#s-font").value;
     $("#stage").style.setProperty("--ws", $("#s-wsize").value);
     $("#stage").style.setProperty("--ts", $("#s-tsize").value);
+    $("#stage").style.setProperty("--scrim", $("#s-scrim").value);
     if (document.fonts) document.fonts.load(`40px "${getComputedStyle($("#stage")).getPropertyValue("--tf").trim().replace(/"/g, "")}"`).catch(() => {});
     if (shown) startIdle();
     fitAll();
@@ -2083,9 +2097,9 @@ details.tool .inner{display:flex;flex-direction:column;gap:10px;margin-top:12px}
     st.classList.toggle("mode-video", bg === "video");
     tx("settings", { s: stageSettings() });
     if (!OUTPUT) { pvPost({ type: "settings", s: stageSettings() }); updatePreview(); }
-    if (!OUTPUT) try { localStorage.setItem(LKEY + "-ui", JSON.stringify({ l: $("#s-layout").value, mode: bg, b: bg, a: $("#s-auto").value, it: $("#s-intro").value, m: $("#s-anim").value, i: $("#s-idle").value, lp: $("#s-loop").value, f: $("#s-font").value, ws: $("#s-wsize").value, ts: $("#s-tsize").value })); } catch (e) {}
+    if (!OUTPUT) try { localStorage.setItem(LKEY + "-ui", JSON.stringify({ l: $("#s-layout").value, mode: bg, b: bg, a: $("#s-auto").value, it: $("#s-intro").value, sc: $("#s-scrim").value, m: $("#s-anim").value, i: $("#s-idle").value, lp: $("#s-loop").value, f: $("#s-font").value, ws: $("#s-wsize").value, ts: $("#s-tsize").value })); } catch (e) {}
   }
-  try { const u = JSON.parse(localStorage.getItem(LKEY + "-ui") || "null"); if (u) { $("#s-layout").value = u.l; $("#s-bg").value = ["both", "telop", "video"].includes(u.mode) ? u.mode : "both"; $("#s-auto").value = u.a; if (u.it != null) $("#s-intro").value = u.it; if (u.m) $("#s-anim").value = u.m; if (u.i) $("#s-idle").value = u.i; if (u.lp) $("#s-loop").value = u.lp; if (u.f) $("#s-font").value = u.f; if (u.ws) $("#s-wsize").value = u.ws; if (u.ts) $("#s-tsize").value = u.ts; } } catch (e) {}
+  try { const u = JSON.parse(localStorage.getItem(LKEY + "-ui") || "null"); if (u) { $("#s-layout").value = u.l; $("#s-bg").value = ["both", "telop", "video"].includes(u.mode) ? u.mode : "both"; $("#s-auto").value = u.a; if (u.it != null) $("#s-intro").value = u.it; if (u.sc != null) $("#s-scrim").value = u.sc; if (u.m) $("#s-anim").value = u.m; if (u.i) $("#s-idle").value = u.i; if (u.lp) $("#s-loop").value = u.lp; if (u.f) $("#s-font").value = u.f; if (u.ws) $("#s-wsize").value = u.ws; if (u.ts) $("#s-tsize").value = u.ts; } } catch (e) {}
   applyStage();
 
   const sbox = $("#stagebox");
@@ -2407,7 +2421,7 @@ details.tool .inner{display:flex;flex-direction:column;gap:10px;margin-top:12px}
   });
 
   let pvVid = null;
-  function pvStill(s) { if (s) pvSong = s; stopAll(); fillTelop(pvSong); $("#telop").classList.add("still"); vShow(pvVid); }
+  function pvStill(s) { if (s) pvSong = s; stopAll(); fillTelop(pvSong); $("#telop").classList.add("still"); $("#stage").classList.add("tel-on"); vShow(pvVid); }
   let pvSong = { title: "曲名がここに大きく出ます", artist: "アーティスト名", work: "タイアップ作品名", type: "OP", year: "" };
   // ---------- two-screen wiring ----------
   if (PREVIEW) {
