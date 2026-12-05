@@ -169,6 +169,7 @@ body.output.idlecursor{cursor:none}
 
 /* animation: patterns are driven from script (Web Animations); these are the shared pieces */
 .telop .title .w,.telop .title .ch{display:inline-block;white-space:pre}
+.telop .title.measuring .ch{display:inline-block!important}
 .telop .title.caret::after{content:"";display:inline-block;width:.07em;height:.85em;margin-left:.08em;vertical-align:-.04em;background:var(--sun);animation:blink .55s steps(1) infinite}
 @keyframes blink{50%{opacity:0}}
 .telop .band::after{content:"";position:absolute;inset:0;background:linear-gradient(100deg,transparent 35%,rgba(255,255,255,.13) 50%,transparent 65%);background-size:300% 100%;background-position:120% 0;opacity:0}
@@ -328,7 +329,7 @@ details.tool .inner{display:flex;flex-direction:column;gap:10px;margin-top:12px}
   <header class="bar">
     <div class="brand"><i></i>Effect&amp;Telop VJ-System</div>
     <span class="status" id="status">読み込み中…</span>
-    <span class="kbd" title="アプリのバージョン">V3.17</span>
+    <span class="kbd" title="アプリのバージョン">V3.18</span>
     <span class="spacer"></span>
     <span class="kbd">全画面中 <b>Space</b>表示/消去 <b>N</b>注意事項 <b>A</b>案内 <b>1</b><b>2</b>固定案内 <b>Esc</b>戻る</span>
     <button class="gear" id="setOpen" type="button" title="設定（表示・動画・案内・注意事項・曲データ）" aria-label="設定を開く" aria-haspopup="dialog">
@@ -866,7 +867,7 @@ details.tool .inner{display:flex;flex-direction:column;gap:10px;margin-top:12px}
     });
     tt.innerHTML = groups.map(g => g.sp ? `<span class="ch">${esc(g.t)}</span>`
       : `<span class="w">${[...g.t].map(c => `<span class="ch">${esc(c)}</span>`).join("")}</span>`).join("");
-    $("#tArtist").textContent = s.artist;
+    $("#tArtist").textContent = $("#tArtist").dataset.full = s.artist || "";
     fitSoon();
   }
   const NO_START = /^[」』）)\]】〉》”’、。，．,.・ー〜～！？!?:：;；っゃゅょッャュョぁぃぅぇぉァィゥェォゎヮ々ゝゞヽヾ]/;
@@ -876,7 +877,7 @@ details.tool .inner{display:flex;flex-direction:column;gap:10px;margin-top:12px}
   // that do not shrink with it (the coloured lines beside the artist name and the gaps)
   const MCTX = document.createElement("canvas").getContext("2d");
   function textWidth(el) {
-    const cs = getComputedStyle(el), t = el.textContent;
+    const cs = getComputedStyle(el), t = el.dataset.full ?? el.textContent;
     MCTX.font = `${cs.fontStyle} ${cs.fontWeight} ${cs.fontSize} ${cs.fontFamily}`;
     return MCTX.measureText(t).width + (parseFloat(cs.letterSpacing) || 0) * [...t].length;
   }
@@ -889,8 +890,8 @@ details.tool .inner{display:flex;flex-direction:column;gap:10px;margin-top:12px}
     el.style.setProperty("--fit", "1");
     if (!el.textContent.trim() || !(avail > 0)) return;
     const tw = textWidth(el), fx = fixedWidth(el);
-    if (tw + fx <= avail - 6) return;
-    let k = Math.max(min, Math.floor((avail - 8 - fx) / tw * 1000) / 1000);
+    if (tw + fx <= avail * .994) return;
+    let k = Math.max(min, Math.floor((avail * .99 - fx) / tw * 1000) / 1000);
     el.style.whiteSpace = "nowrap"; el.style.setProperty("--fit", String(k));
     const one = el.offsetHeight;   // height of one line at this size
     el.style.whiteSpace = "";
@@ -905,11 +906,13 @@ details.tool .inner{display:flex;flex-direction:column;gap:10px;margin-top:12px}
     el.querySelectorAll("br.lb").forEach(b => b.remove());
     el.style.setProperty("--fit", "1");
     if (!el.textContent.trim() || !(avail > 0)) return;
-    el.style.whiteSpace = "nowrap";
-    const parts = [...el.children], wd = parts.map(c => c.offsetWidth), total = wd.reduce((a, b) => a + b, 0);
-    el.style.whiteSpace = "";
-    if (total <= avail) return;
-    const k1 = (avail - 6) / total;
+    // measure the whole title even while a typing motion has hidden some letters (otherwise a refit during typing
+    // would size the title for the few letters shown so far, and the full title would then wrap mid-word)
+    el.classList.add("measuring"); el.style.whiteSpace = "nowrap";
+    const parts = [...el.children], wd = parts.map(c => c.getBoundingClientRect().width), total = wd.reduce((a, b) => a + b, 0);
+    el.style.whiteSpace = ""; el.classList.remove("measuring");
+    if (total <= avail * .994) return;
+    const k1 = (avail * .994) / total;
     let best = null;
     if (k1 < TSPLIT && parts.length > 2) {
       let left = 0; const cands = [];
@@ -917,7 +920,7 @@ details.tool .inner{display:flex;flex-direction:column;gap:10px;margin-top:12px}
         left += wd[i];
         const sp = !parts[i].classList.contains("w"), l = sp ? left - wd[i] : left, r = total - left;
         if (!l || !r) continue;
-        const k = Math.min(1, (avail - 6) / Math.max(l, r));
+        const k = Math.min(1, (avail * .994) / Math.max(l, r));
         cands.push({ i, k, sp, score: k * breakQuality(parts[i].textContent, parts[i + 1].textContent, sp) });
       }
       best = cands.reduce((a, c) => (!a || c.score > a.score ? c : a), null);
@@ -947,7 +950,7 @@ details.tool .inner{display:flex;flex-direction:column;gap:10px;margin-top:12px}
     const cs = getComputedStyle(el), ls = parseFloat(cs.letterSpacing) || 0;
     MCTX.font = `${cs.fontStyle} ${cs.fontWeight} ${cs.fontSize} ${cs.fontFamily}`;
     const wOf = t => MCTX.measureText(t).width + ls * [...t].length;
-    const total = wOf(text), room = avail - 8;
+    const total = wOf(text), room = avail * .99;
     if (total <= room) return;
     const k1 = room / total;
     let best = null;
@@ -1014,7 +1017,7 @@ details.tool .inner{display:flex;flex-direction:column;gap:10px;margin-top:12px}
     // the terminal motion puts a ">" prompt before each line and a "_" cursor after it: keep room for both
     const term = t.classList.contains("term"), cur = el => term ? parseFloat(getComputedStyle(el).fontSize) * .75 : 0;
     const ti = $("#tTitle"), wk = $("#tWork");
-    fitTitle(ti, tw - (term ? pseudoWidth(ti) : 0) - cur(ti));
+    fitTitle(ti, tw - (term || ti.classList.contains("caret") ? pseudoWidth(ti) : 0) - cur(ti));
     // work / artist / intro lines are drawn about 13% larger than before V3.10: the floor and the two-line point are
     // lowered by the same amount, so a name only wraps where it wrapped before
     fitSplit(wk, tw - (term ? pseudoWidth(wk.closest(".meta")) : 0) - cur(wk), .53, .66);
@@ -1186,7 +1189,7 @@ details.tool .inner{display:flex;flex-direction:column;gap:10px;margin-top:12px}
     { name: "タイプライター",   // an orange caret blinks, the title is typed, then the other lines slide in
       in: e => {
         const n = e.chars.length, step = Math.min(95, 1300 / Math.max(1, n)), wait = 500;
-        e.title.classList.add("caret");
+        e.title.classList.add("caret"); fitAll();
         const out = [vis(e.title), typeChars(e, n * step, wait)];
         const t1 = wait + n * step;
         out.push(A(e.meta, [{ opacity: 0, transform: "translateX(-1.2em)" }, SHOW], { duration: 600, delay: t1 + 120 }));
