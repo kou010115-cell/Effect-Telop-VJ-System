@@ -312,7 +312,7 @@ details.tool .inner{display:flex;flex-direction:column;gap:10px;margin-top:12px}
   <header class="bar">
     <div class="brand"><i></i>Effect&amp;Telop VJ-System</div>
     <span class="status" id="status">読み込み中…</span>
-    <span class="kbd" title="アプリのバージョン">V3.3</span>
+    <span class="kbd" title="アプリのバージョン">V3.4</span>
     <span class="spacer"></span>
     <span class="kbd">全画面中 <b>Space</b>表示/消去 <b>N</b>注意事項 <b>A</b>案内 <b>1</b><b>2</b>固定案内 <b>Esc</b>戻る</span>
     <button class="gear" id="setOpen" type="button" title="設定（表示・動画・案内・注意事項・曲データ）" aria-label="設定を開く" aria-haspopup="dialog">
@@ -801,7 +801,7 @@ details.tool .inner{display:flex;flex-direction:column;gap:10px;margin-top:12px}
   // ---------- telop ----------
   function fillTelop(s) {
     $("#tChip").textContent = [s.type, s.year].filter(Boolean).join(" ・ ") || "NOW PLAYING";
-    $("#tWork").textContent = s.work || "";
+    $("#tWork").textContent = $("#tWork").dataset.full = s.work || "";
     const tt = $("#tTitle");
     tt.classList.remove("caret");
     // Words are kept whole; Japanese may break between characters, except that an opening bracket stays with the
@@ -829,11 +829,8 @@ details.tool .inner{display:flex;flex-direction:column;gap:10px;margin-top:12px}
     return MCTX.measureText(t).width + (parseFloat(cs.letterSpacing) || 0) * [...t].length;
   }
   function fixedWidth(el) {
-    const cs = getComputedStyle(el);
-    if (!/flex/.test(cs.display)) return 0;
-    const gap = parseFloat(cs.columnGap) || 0; let w = 0;
-    ["::before", "::after"].forEach(ps => { const p = getComputedStyle(el, ps); if (p.content && p.content !== "none" && p.display !== "none") w += (parseFloat(p.width) || 0) + gap; });
-    return w;
+    if (!/flex/.test(getComputedStyle(el).display)) return 0;
+    return pseudoWidth(el);
   }
   function fitText(el, avail, min) {
     if (!el) return;
@@ -877,6 +874,65 @@ details.tool .inner{display:flex;flex-direction:column;gap:10px;margin-top:12px}
       el.style.setProperty("--fit", String(Math.max(.6, Math.floor(best.k * 1000) / 1000)));
     } else el.style.setProperty("--fit", String(Math.max(.6, Math.floor(k1 * 1000) / 1000)));
   }
+  // Intro card lines (plain text): one line when it fits at 75% size or more; otherwise two lines split at the most
+  // natural place (a space, the end of a phrase - never inside a word), as large as they can be.
+  // The line keeps its full text in data-full and the break position in data-br (characters before the break), so the
+  // typing / scramble motions can draw the same two lines while the text is still appearing.
+  function setLines(el, text) {
+    const at = +(el.dataset.br || -1), ch = [...text];
+    if (at > 0 && ch.length > at) { el.textContent = ""; el.append(ch.slice(0, at).join(""), Object.assign(document.createElement("br"), { className: "lb" }), ch.slice(at).join("")); }
+    else el.textContent = text;
+  }
+  function fitSplit(el, avail, min) {
+    if (!el) return;
+    const text = el.dataset.full ?? el.textContent;
+    const settled = el.textContent === text;   // not in the middle of a typing / scramble motion
+    delete el.dataset.br;
+    if (settled) setLines(el, text);
+    el.style.setProperty("--fit", "1");
+    if (!text.trim() || !(avail > 0)) return;
+    const cs = getComputedStyle(el), ls = parseFloat(cs.letterSpacing) || 0;
+    MCTX.font = `${cs.fontStyle} ${cs.fontWeight} ${cs.fontSize} ${cs.fontFamily}`;
+    const wOf = t => MCTX.measureText(t).width + ls * [...t].length;
+    const total = wOf(text), room = avail - 8;
+    if (total <= room) return;
+    const k1 = room / total;
+    let best = null;
+    if (k1 < .75) {
+      const ch = [...text];
+      for (let i = 1; i < ch.length; i++) {
+        const a = ch.slice(0, i).join(""), b = ch.slice(i).join("");
+        if (!a.trim() || !b.trim()) continue;
+        const sp = /\s/.test(ch[i - 1]);
+        if (/\s/.test(ch[i])) continue;   // break after the space, not before it
+        if (!sp && (NO_START.test(ch[i]) || NO_END.test(ch[i - 1]) || (/[A-Za-z0-9]/.test(ch[i - 1]) && /[A-Za-z0-9]/.test(ch[i])))) continue;
+        const k = Math.min(1, room / Math.max(wOf(a.trimEnd()), wOf(b)));
+        const score = k * breakQuality(a.trimEnd(), b, sp);
+        if (!best || score > best.score) best = { i, k, score };
+      }
+    }
+    if (best && best.k > k1) {
+      el.dataset.br = String(best.i);
+      if (settled) setLines(el, text);
+      el.style.setProperty("--fit", String(Math.max(min, Math.floor(best.k * 1000) / 1000)));
+    } else el.style.setProperty("--fit", String(Math.max(min, Math.floor(k1 * 1000) / 1000)));
+  }
+  // width taken by an element's ::before / ::after (the terminal prompt ">" and cursor "_", the bars beside the artist)
+  function pseudoWidth(el) {
+    if (!el) return 0;
+    const cs = getComputedStyle(el), flex = /flex/.test(cs.display), gap = flex ? parseFloat(cs.columnGap) || 0 : 0;
+    let w = 0;
+    ["::before", "::after"].forEach(ps => {
+      const p = getComputedStyle(el, ps);
+      if (!p.content || p.content === "none" || p.content === "normal" || p.display === "none") return;
+      const m = (parseFloat(p.marginLeft) || 0) + (parseFloat(p.marginRight) || 0);
+      const txt = p.content.replace(/^["']|["']$/g, "");
+      let pw = parseFloat(p.width);
+      if (!(pw > 0) && txt) { MCTX.font = `${p.fontStyle} ${p.fontWeight} ${p.fontSize} ${p.fontFamily}`; pw = MCTX.measureText(txt).width; }
+      w += (pw || 0) + m + gap;
+    });
+    return w;
+  }
   // how natural a line break is between a and b: spaces and the end of a Japanese phrase (after a particle) are good,
   // the middle of a katakana word or of a kanji compound is poor
   function breakQuality(a, b, sp) {
@@ -902,8 +958,13 @@ details.tool .inner{display:flex;flex-direction:column;gap:10px;margin-top:12px}
     const st = $("#stage"), W = st.clientWidth, t = $("#telop");
     if (!W) return;
     const tw = Math.min(t.clientWidth || W * .9, W * .88);
-    fitTitle($("#tTitle"), tw); fitText($("#tWork"), tw, .6); fitText($("#tArtist"), tw, .6);
-    ["#iWork", "#iTitle", "#iArtist"].forEach(id => fitText($(id), W * .8, .6));
+    // the terminal motion puts a ">" prompt before each line and a "_" cursor after it: keep room for both
+    const term = t.classList.contains("term"), cur = el => term ? parseFloat(getComputedStyle(el).fontSize) * .75 : 0;
+    const ti = $("#tTitle"), wk = $("#tWork");
+    fitTitle(ti, tw - (term ? pseudoWidth(ti) : 0) - cur(ti));
+    fitSplit(wk, tw - (term ? pseudoWidth(wk.closest(".meta")) : 0) - cur(wk), .6);
+    fitText($("#tArtist"), tw - cur($("#tArtist")), .6);
+    ["#iWork", "#iTitle", "#iArtist"].forEach(id => fitSplit($(id), W * .8, .6));
   }
   // ---------- motion patterns (text only, using the whole screen) ----------
   // Every animation started on the stage is recorded here. Browsers silently retire finished animations that a newer
@@ -984,9 +1045,9 @@ details.tool .inner{display:flex;flex-direction:column;gap:10px;margin-top:12px}
   const rch = c => { if (/\s/.test(c)) return c; const p = WIDE.test(c) ? POOL_W : POOL_N; return p[Math.floor(Math.random() * p.length)]; };
   // type a plain line (work / artist) one character at a time
   function typeText(el, dur, delay, cls, keep) {
-    const full = [...el.textContent];
-    return tick(el, dur, p => { const n = Math.ceil(p * full.length); el.textContent = full.slice(0, n).join("") || "​"; },
-      { delay, start: () => cls && el.classList.add(cls), end: () => { el.textContent = full.join(""); if (cls && !keep) el.classList.remove(cls); } });
+    const full = [...(el.dataset.full ?? el.textContent)];
+    return tick(el, dur, p => { const n = Math.ceil(p * full.length); setLines(el, full.slice(0, n).join("") || "​"); },
+      { delay, start: () => cls && el.classList.add(cls), end: () => { setLines(el, full.join("")); if (cls && !keep) el.classList.remove(cls); } });
   }
   // type the title (its characters are spans)
   function typeChars(e, dur, delay, cls, keep) {
@@ -996,12 +1057,12 @@ details.tool .inner{display:flex;flex-direction:column;gap:10px;margin-top:12px}
   }
   // random letters that settle into the real text from left to right
   function scrambleText(el, dur, delay) {
-    const full = [...el.textContent]; let last = -1e9;
+    const full = [...(el.dataset.full ?? el.textContent)]; let last = -1e9;
     return tick(el, dur, (p, ms) => {
       if (ms - last < 45 && p < 1) return; last = ms;
       const n = Math.floor(p * full.length);
-      el.textContent = full.map((c, i) => i < n ? c : rch(c)).join("");
-    }, { delay, end: () => el.textContent = full.join("") });
+      setLines(el, full.map((c, i) => i < n ? c : rch(c)).join(""));
+    }, { delay, end: () => setLines(el, full.join("")) });
   }
   function scrambleChars(e, dur, delay) {
     e.chars.forEach(c => c.dataset.c = c.dataset.c || c.textContent);
@@ -1122,7 +1183,8 @@ details.tool .inner{display:flex;flex-direction:column;gap:10px;margin-top:12px}
 
     { name: "ターミナル",   // each line is typed after an orange prompt, like commands on a terminal
       in: e => {
-        e.t.classList.add("term");
+        e.t.classList.add("term"); fitAll();
+        e.chars = [...e.title.querySelectorAll(".ch")];
         const W = [...e.work.textContent].length, Ar = [...e.artist.textContent].length, n = e.chars.length, sp = 42;
         const t0 = 250, t1 = t0 + W * sp + 260, t2 = t1 + n * sp * 1.4 + 260;
         return [
@@ -1647,9 +1709,9 @@ details.tool .inner{display:flex;flex-direction:column;gap:10px;margin-top:12px}
   const INTRO_MS = 3000;
   let phase = "main";
   function fillIntro(s) {
-    $("#iWork").textContent = s.work || ""; $("#irWork").hidden = !s.work;
-    $("#iTitle").textContent = s.title || "";
-    $("#iArtist").textContent = s.artist || ""; $("#irArtist").hidden = !s.artist;
+    $("#iWork").textContent = $("#iWork").dataset.full = s.work || ""; $("#irWork").hidden = !s.work;
+    $("#iTitle").textContent = $("#iTitle").dataset.full = s.title || "";
+    $("#iArtist").textContent = $("#iArtist").dataset.full = s.artist || ""; $("#irArtist").hidden = !s.artist;
     fitSoon();
   }
   const playIntro = () => $("#intro").animate([
