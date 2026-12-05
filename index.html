@@ -282,6 +282,12 @@ body.preview .stagebox.full .onair{display:none}
 .hist .row.last{box-shadow:inset 3px 0 0 var(--live)}
 @keyframes rowflash{0%,40%{background:rgba(255,178,26,.28)}100%{background:transparent}}
 #list .row.flash{animation:rowflash 1.6s ease-out}
+.savewrap{position:relative;display:inline-flex}
+.savemenu{position:absolute;right:0;top:calc(100% + 4px);z-index:30;display:flex;flex-direction:column;min-width:220px;background:var(--panel);border:1px solid var(--line);border-radius:9px;box-shadow:0 10px 30px rgba(0,0,0,.5);padding:4px}
+.savemenu[hidden]{display:none}
+.savemenu button{all:unset;cursor:pointer;display:flex;flex-direction:column;gap:1px;padding:7px 10px;border-radius:6px;font-size:13px;font-weight:700;color:var(--ink)}
+.savemenu button small{font-size:11px;font-weight:400;color:var(--mute)}
+.savemenu button:hover,.savemenu button:focus-visible{background:var(--raise)}
 .set.hist .row.note{grid-template-columns:24px minmax(0,1fr) auto;background:rgba(255,190,60,.08);border-top:1px solid rgba(255,190,60,.45);cursor:text}
 .hist .row.note .no{color:#ffbe3c;font-size:12px;text-align:center}
 .hist .row.note .nt{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:700;font-size:13px;color:#ffd27a;letter-spacing:.02em}
@@ -319,7 +325,7 @@ details.tool .inner{display:flex;flex-direction:column;gap:10px;margin-top:12px}
   <header class="bar">
     <div class="brand"><i></i>Effect&amp;Telop VJ-System</div>
     <span class="status" id="status">読み込み中…</span>
-    <span class="kbd" title="アプリのバージョン">V3.13</span>
+    <span class="kbd" title="アプリのバージョン">V3.14</span>
     <span class="spacer"></span>
     <span class="kbd">全画面中 <b>Space</b>表示/消去 <b>N</b>注意事項 <b>A</b>案内 <b>1</b><b>2</b>固定案内 <b>Esc</b>戻る</span>
     <button class="gear" id="setOpen" type="button" title="設定（表示・動画・案内・注意事項・曲データ）" aria-label="設定を開く" aria-haspopup="dialog">
@@ -594,7 +600,7 @@ details.tool .inner{display:flex;flex-direction:column;gap:10px;margin-top:12px}
     <div class="col colR">
       <section class="card" id="histCard">
         <h2>履歴 <span class="count" id="histCount">0</span>
-          <span class="act"><button class="btn sm" id="histNote" title="パートの区切りやメモを、履歴に書き込みます">✎ メモ</button><button class="btn sm" id="histExport">CSV で保存</button><button class="btn sm ghost danger" id="histClear">履歴を消す</button></span>
+          <span class="act"><button class="btn sm" id="histNote" title="パートの区切りやメモを、履歴に書き込みます">✎ メモ</button><span class="savewrap"><button class="btn sm" id="histExport" aria-haspopup="menu" aria-expanded="false">保存 ▾</button><span class="savemenu" id="histSaveMenu" role="menu" hidden><button type="button" role="menuitem" data-fmt="csv">CSV で保存<small>Excel で開ける表（日時つき）</small></button><button type="button" role="menuitem" data-fmt="txt">テキストで保存<small>メモ帳で開ける曲順リスト</small></button></span></span><button class="btn sm ghost danger" id="histClear">履歴消去</button></span>
         </h2>
         <div class="set hist" id="hist"></div>
         <form class="hnote" id="hnoteForm" hidden autocomplete="off">
@@ -1884,21 +1890,51 @@ details.tool .inner{display:flex;flex-direction:column;gap:10px;margin-top:12px}
     if (!history.length) return;
     if (!arm(e.currentTarget, `もう一度押すと ${history.length} 件を消します`)) return;
     const before = history.slice(); history = []; saveHistory(); renderSet();
-    e.currentTarget.classList.remove("armed"); e.currentTarget.textContent = "履歴を消す";
+    e.currentTarget.classList.remove("armed"); e.currentTarget.textContent = "履歴消去";
     toast(`履歴（${before.length} 件）を消しました`, { label: "元に戻す", run: () => { history = before; saveHistory(); renderSet(); } });
   });
-  $("#histExport").addEventListener("click", () => {
+  // 保存 ▾ : CSV (a table for Excel) or text (a plain running order for Notepad / sharing)
+  const saveMenu = $("#histSaveMenu");
+  const closeSaveMenu = () => { saveMenu.hidden = true; $("#histExport").setAttribute("aria-expanded", "false"); };
+  $("#histExport").addEventListener("click", e => {
+    e.stopPropagation();
     if (!history.length) { toast("まだ記録はありません"); return; }
-    const q = v => /[",\n\r]/.test(v) ? `"${v.replace(/"/g, '""')}"` : v;
-    let no = 0;   // songs are numbered; notes (parts of the event) get their own column
-    const csv = "﻿番号,表示した日時,曲名,作品,アーティスト,メモ\r\n" + history.map(h => (isNote(h)
-      ? ["", fmtDate(h.t), "", "", "", h.note] : [++no, fmtDate(h.t), h.title, h.work, h.artist, ""]).map(v => q(String(v ?? ""))).join(",")).join("\r\n") + "\r\n";
-    const d = new Date(), name = `telop_history_${d.getFullYear()}${pad2(d.getMonth() + 1)}${pad2(d.getDate())}.csv`;
+    const open = saveMenu.hidden;
+    saveMenu.hidden = !open; $("#histExport").setAttribute("aria-expanded", String(open));
+    if (open) saveMenu.querySelector("button").focus();
+  });
+  document.addEventListener("click", e => { if (!saveMenu.hidden && !e.target.closest(".savewrap")) closeSaveMenu(); });
+  saveMenu.addEventListener("keydown", e => { if (e.key === "Escape") { e.stopPropagation(); closeSaveMenu(); $("#histExport").focus(); } });
+  saveMenu.addEventListener("click", e => {
+    const b = e.target.closest("[data-fmt]"); if (!b) return;
+    closeSaveMenu(); saveHistoryFile(b.dataset.fmt);
+  });
+  function saveHistoryFile(fmt) {
+    if (!history.length) { toast("まだ記録はありません"); return; }
+    const d = new Date(), stamp = `${d.getFullYear()}${pad2(d.getMonth() + 1)}${pad2(d.getDate())}`;
+    let body, name, type;
+    if (fmt === "txt") {
+      // e.g.  【第1部　DJ あおい】 / 01. 紅蓮華 ／ LiSA（鬼滅の刃）
+      let no = 0;
+      const first = history[0] && new Date(history[0].t);
+      const lines = [`曲の履歴　${first ? `${first.getFullYear()}/${pad2(first.getMonth() + 1)}/${pad2(first.getDate())}` : ""}（${history.filter(h => !isNote(h)).length} 曲）`, ""];
+      history.forEach((h, i) => {
+        if (isNote(h)) { if (i && lines[lines.length - 1] !== "") lines.push(""); lines.push(`【${h.note}】`); return; }
+        lines.push(`${String(++no).padStart(2, "0")}. ${h.title}${h.artist ? ` ／ ${h.artist}` : ""}${h.work ? `（${h.work}）` : ""}`);
+      });
+      body = "\ufeff" + lines.join("\r\n") + "\r\n"; name = `telop_history_${stamp}.txt`; type = "text/plain;charset=utf-8";
+    } else {
+      const q = v => /[",\n\r]/.test(v) ? `"${v.replace(/"/g, '""')}"` : v;
+      let no = 0;   // songs are numbered; notes (parts of the event) get their own column
+      body = "\ufeff番号,表示した日時,曲名,作品,アーティスト,メモ\r\n" + history.map(h => (isNote(h)
+        ? ["", fmtDate(h.t), "", "", "", h.note] : [++no, fmtDate(h.t), h.title, h.work, h.artist, ""]).map(v => q(String(v ?? ""))).join(",")).join("\r\n") + "\r\n";
+      name = `telop_history_${stamp}.csv`; type = "text/csv;charset=utf-8";
+    }
     const a = document.createElement("a");
-    a.href = URL.createObjectURL(new Blob([csv], { type: "text/csv;charset=utf-8" })); a.download = name;
+    a.href = URL.createObjectURL(new Blob([body], { type })); a.download = name;
     document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 2000);
     toast(`${name} を保存しました`);
-  });
+  }
   $("#reloadBtn").addEventListener("click", async () => {
     try { await loadServer(); setPos = -1; render(); toast(`songs.csv を読み込みました（${songs.length} 曲）`); }
     catch (e) { toast("読み込めませんでした。アプリが止まっている可能性があります。いったん閉じて、Effect&Telop VJ-System を起動し直してください"); }
