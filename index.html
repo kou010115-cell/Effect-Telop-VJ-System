@@ -283,7 +283,7 @@ body.preview .stagebox.full .onair{display:none}
 @keyframes rowflash{0%,40%{background:rgba(255,178,26,.28)}100%{background:transparent}}
 #list .row.flash{animation:rowflash 1.6s ease-out}
 .savewrap{position:relative;display:inline-flex}
-.savemenu{position:absolute;right:0;top:calc(100% + 4px);z-index:30;display:flex;flex-direction:column;min-width:220px;background:var(--panel);border:1px solid var(--line);border-radius:9px;box-shadow:0 10px 30px rgba(0,0,0,.5);padding:4px}
+.savemenu{position:absolute;right:0;top:calc(100% + 4px);z-index:30;display:flex;flex-direction:column;min-width:150px;background:var(--panel);border:1px solid var(--line);border-radius:9px;box-shadow:0 10px 30px rgba(0,0,0,.5);padding:4px}
 .savemenu[hidden]{display:none}
 .savemenu button{all:unset;cursor:pointer;display:flex;flex-direction:column;gap:1px;padding:7px 10px;border-radius:6px;font-size:13px;font-weight:700;color:var(--ink)}
 .savemenu button small{font-size:11px;font-weight:400;color:var(--mute)}
@@ -325,7 +325,7 @@ details.tool .inner{display:flex;flex-direction:column;gap:10px;margin-top:12px}
   <header class="bar">
     <div class="brand"><i></i>Effect&amp;Telop VJ-System</div>
     <span class="status" id="status">読み込み中…</span>
-    <span class="kbd" title="アプリのバージョン">V3.14</span>
+    <span class="kbd" title="アプリのバージョン">V3.15</span>
     <span class="spacer"></span>
     <span class="kbd">全画面中 <b>Space</b>表示/消去 <b>N</b>注意事項 <b>A</b>案内 <b>1</b><b>2</b>固定案内 <b>Esc</b>戻る</span>
     <button class="gear" id="setOpen" type="button" title="設定（表示・動画・案内・注意事項・曲データ）" aria-label="設定を開く" aria-haspopup="dialog">
@@ -600,7 +600,7 @@ details.tool .inner{display:flex;flex-direction:column;gap:10px;margin-top:12px}
     <div class="col colR">
       <section class="card" id="histCard">
         <h2>履歴 <span class="count" id="histCount">0</span>
-          <span class="act"><button class="btn sm" id="histNote" title="パートの区切りやメモを、履歴に書き込みます">✎ メモ</button><span class="savewrap"><button class="btn sm" id="histExport" aria-haspopup="menu" aria-expanded="false">保存 ▾</button><span class="savemenu" id="histSaveMenu" role="menu" hidden><button type="button" role="menuitem" data-fmt="csv">CSV で保存<small>Excel で開ける表（日時つき）</small></button><button type="button" role="menuitem" data-fmt="txt">テキストで保存<small>メモ帳で開ける曲順リスト</small></button></span></span><button class="btn sm ghost danger" id="histClear">履歴消去</button></span>
+          <span class="act"><button class="btn sm" id="histNote" title="パートの区切りやメモを、履歴に書き込みます">✎ メモ</button><span class="savewrap"><button class="btn sm" id="histExport" aria-haspopup="menu" aria-expanded="false">保存 ▾</button><span class="savemenu" id="histSaveMenu" role="menu" hidden><button type="button" role="menuitem" data-fmt="csv">CSV で保存</button><button type="button" role="menuitem" data-fmt="txt">テキストで保存</button></span></span><button class="btn sm ghost danger" id="histClear">履歴消去</button></span>
         </h2>
         <div class="set hist" id="hist"></div>
         <form class="hnote" id="hnoteForm" hidden autocomplete="off">
