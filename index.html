@@ -282,6 +282,9 @@ body.preview .stagebox.full .onair{display:none}
 .hist .row.last{box-shadow:inset 3px 0 0 var(--live)}
 @keyframes rowflash{0%,40%{background:rgba(255,178,26,.28)}100%{background:transparent}}
 #list .row.flash{animation:rowflash 1.6s ease-out}
+.hist .row.ins{box-shadow:inset 0 -3px 0 #ffbe3c}
+.hist .row.drop-above{box-shadow:inset 0 3px 0 #ffbe3c}.hist .row.drop-below{box-shadow:inset 0 -3px 0 #ffbe3c}
+.hist .row.note[draggable]{cursor:grab}.hist .row.dragging{opacity:.4}
 .savewrap{position:relative;display:inline-flex}
 .savemenu{position:absolute;right:0;top:calc(100% + 4px);z-index:30;display:flex;flex-direction:column;min-width:150px;background:var(--panel);border:1px solid var(--line);border-radius:9px;box-shadow:0 10px 30px rgba(0,0,0,.5);padding:4px}
 .savemenu[hidden]{display:none}
@@ -325,7 +328,7 @@ details.tool .inner{display:flex;flex-direction:column;gap:10px;margin-top:12px}
   <header class="bar">
     <div class="brand"><i></i>Effect&amp;Telop VJ-System</div>
     <span class="status" id="status">読み込み中…</span>
-    <span class="kbd" title="アプリのバージョン">V3.16</span>
+    <span class="kbd" title="アプリのバージョン">V3.17</span>
     <span class="spacer"></span>
     <span class="kbd">全画面中 <b>Space</b>表示/消去 <b>N</b>注意事項 <b>A</b>案内 <b>1</b><b>2</b>固定案内 <b>Esc</b>戻る</span>
     <button class="gear" id="setOpen" type="button" title="設定（表示・動画・案内・注意事項・曲データ）" aria-label="設定を開く" aria-haspopup="dialog">
@@ -795,34 +798,49 @@ details.tool .inner{display:flex;flex-direction:column;gap:10px;margin-top:12px}
     let lastSong = -1; history.forEach((h, i) => { if (!isNote(h)) lastSong = i; });
     let no = 0;
     box.innerHTML = history.map((h, i) => isNote(h)
-      ? `<div class="row note" data-i="${i}" title="${esc(fmtDate(h.t))}　ダブルクリックで書き直す">
+      ? `<div class="row note" draggable="true" data-i="${i}" title="${esc(fmtDate(h.t))}　ダブルクリックで書き直す・ドラッグで移動">
         <span class="no">✎</span>
         <div class="nt">${esc(h.note)}</div>
-        <div class="btns"><button class="btn icon sm" data-act="rm" title="このメモを消す" aria-label="このメモを消す">✕</button></div></div>`
+        <div class="btns"><button class="btn icon sm" data-act="note" title="この下にメモを入れる" aria-label="この下にメモを入れる">✎</button><button class="btn icon sm" data-act="rm" title="このメモを消す" aria-label="このメモを消す">✕</button></div></div>`
       : `<div class="row${i === lastSong ? " last" : ""}" data-i="${i}">
         <span class="no">${String(++no).padStart(2, "0")}</span>
         <div class="line" title="${esc(fmtDate(h.t))}　${esc(h.title)}　${esc(h.work || "")}"><span class="t">${esc(h.title)}</span><span class="m">${esc(h.work || "")}</span></div>
-        <div class="btns"><button class="btn icon sm" data-act="rm" title="この記録を消す" aria-label="この記録を消す">✕</button></div></div>`).join("");
+        <div class="btns"><button class="btn icon sm" data-act="note" title="この下にメモを入れる" aria-label="この下にメモを入れる">✎</button><button class="btn icon sm" data-act="rm" title="この記録を消す" aria-label="この記録を消す">✕</button></div></div>`).join("");
   }
   const isNote = h => h && typeof h.note === "string";
   // a note in the history (e.g. the start of a part of the event); editing replaces the text, keeping its time
-  let noteEditing = -1;
-  function openNote(i = -1) {
-    noteEditing = i;
+  // noteEditing: index of the note being rewritten; noteAt: where a new note goes (-1 = at the end)
+  let noteEditing = -1, noteAt = -1;
+  const songsBefore = at => history.slice(0, at).filter(h => !isNote(h)).length;
+  const pad = n => String(n).padStart(2, "0");
+  function markInsert() {
+    document.querySelectorAll("#hist .row.ins").forEach(r => r.classList.remove("ins"));
+    if (noteAt > 0) document.querySelector(`#hist .row[data-i="${noteAt - 1}"]`)?.classList.add("ins");
+  }
+  function openNote(i = -1, at = -1) {
+    noteEditing = i; noteAt = i >= 0 ? -1 : (at >= 0 && at < history.length ? at : -1);
     const f = $("#hnoteForm"), inp = $("#hnoteIn");
     f.hidden = false; inp.value = i >= 0 ? history[i].note : "";
-    f.querySelector("[type=submit]").textContent = i >= 0 ? "書き直す" : "書き込む";
+    const n = noteAt >= 0 ? songsBefore(noteAt) : 0, total = history.filter(h => !isNote(h)).length;
+    inp.placeholder = i >= 0 ? "" : noteAt < 0 ? "例：第2部　DJ ○○（いちばん下に入ります）"
+      : n === 0 ? "例：第1部　DJ ○○（いちばん上に入ります）" : `例：第2部　DJ ○○（${pad(n)} と ${n < total ? pad(n + 1) : "最後"} の間に入ります）`;
+    f.querySelector("[type=submit]").textContent = i >= 0 ? "書き直す" : noteAt >= 0 ? "ここに入れる" : "書き込む";
+    markInsert();
     inp.focus(); inp.select();
   }
-  function closeNote() { $("#hnoteForm").hidden = true; noteEditing = -1; }
+  function closeNote() { $("#hnoteForm").hidden = true; noteEditing = -1; noteAt = -1; markInsert(); }
   function saveNote() {
     const text = $("#hnoteIn").value.trim();
     if (!text) { closeNote(); return; }
-    if (noteEditing >= 0 && isNote(history[noteEditing])) history[noteEditing] = { ...history[noteEditing], note: text };
-    else history.push({ t: new Date().toISOString(), note: text });
-    const added = noteEditing < 0;
+    const added = !(noteEditing >= 0 && isNote(history[noteEditing]));
+    let at = history.length;
+    if (!added) history[noteEditing] = { ...history[noteEditing], note: text };
+    else if (noteAt >= 0) {   // between two entries: take the time of the entry above, so the CSV stays in time order
+      at = noteAt;
+      history.splice(at, 0, { t: (history[at - 1] || history[at]).t, note: text });
+    } else history.push({ t: new Date().toISOString(), note: text });
     saveHistory(); renderSet(); closeNote();
-    if (added) { const box = $("#hist"); box.scrollTop = box.scrollHeight; }
+    if (added) document.querySelector(`#hist .row[data-i="${at}"]`)?.scrollIntoView({ block: "nearest" });
     toast(added ? `履歴に「${text}」を書き込みました` : "メモを書き直しました");
   }
   function updateNow() {
@@ -1876,6 +1894,8 @@ details.tool .inner{display:flex;flex-direction:column;gap:10px;margin-top:12px}
   });
   $("#list").addEventListener("dblclick", e => { const row = e.target.closest(".row"); if (row && !e.target.closest("[data-act]")) select(row.dataset.id, true); });
   $("#hist").addEventListener("click", e => {
+    const nb = e.target.closest("[data-act=note]");
+    if (nb) { openNote(-1, +nb.closest(".row").dataset.i + 1); return; }
     if (!e.target.closest("[data-act=rm]")) return;
     const i = +e.target.closest(".row").dataset.i;
     const gone = history.splice(i, 1)[0]; saveHistory(); renderSet();
@@ -1883,6 +1903,26 @@ details.tool .inner{display:flex;flex-direction:column;gap:10px;margin-top:12px}
   });
   $("#hist").addEventListener("dblclick", e => { const row = e.target.closest(".row.note"); if (row && !e.target.closest("[data-act]")) openNote(+row.dataset.i); });
   $("#histNote").addEventListener("click", () => openNote());
+  // a note can be dragged to another place in the history (dropped above or below the row under the pointer)
+  let dragI = -1;
+  const hbox = $("#hist");
+  const dropPos = (e, row) => { const r = row.getBoundingClientRect(); return e.clientY < r.top + r.height / 2 ? "above" : "below"; };
+  const clearDrop = () => hbox.querySelectorAll(".drop-above,.drop-below").forEach(r => r.classList.remove("drop-above", "drop-below"));
+  hbox.addEventListener("dragstart", e => { const row = e.target.closest(".row.note"); if (!row) return; dragI = +row.dataset.i; row.classList.add("dragging"); e.dataTransfer.effectAllowed = "move"; try { e.dataTransfer.setData("text/plain", "note"); } catch (x) {} });
+  hbox.addEventListener("dragend", () => { dragI = -1; clearDrop(); hbox.querySelectorAll(".dragging").forEach(r => r.classList.remove("dragging")); });
+  hbox.addEventListener("dragover", e => {
+    if (dragI < 0) return; const row = e.target.closest(".row"); if (!row) return;
+    e.preventDefault(); clearDrop(); row.classList.add("drop-" + dropPos(e, row));
+  });
+  hbox.addEventListener("drop", e => {
+    if (dragI < 0) return; const row = e.target.closest(".row"); if (!row) return;
+    e.preventDefault();
+    let to = +row.dataset.i + (dropPos(e, row) === "below" ? 1 : 0);
+    const [n] = history.splice(dragI, 1); if (to > dragI) to--;
+    n.t = (history[to - 1] || history[to] || n).t;
+    history.splice(to, 0, n); dragI = -1; clearDrop();
+    saveHistory(); renderSet(); toast(`メモ「${n.note}」を移動しました`);
+  });
   $("#hnoteForm").addEventListener("submit", e => { e.preventDefault(); saveNote(); });
   $("#hnoteCancel").addEventListener("click", closeNote);
   $("#hnoteIn").addEventListener("keydown", e => { if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); closeNote(); } });
