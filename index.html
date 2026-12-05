@@ -272,6 +272,12 @@ body.preview .stagebox.full .onair{display:none}
 .set.hist .line .m{flex:0 10 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;font-size:13px}
 .hist .tm{font-family:var(--f-tag);font-variant-numeric:tabular-nums;color:var(--mute);font-size:12px}
 .hist .row.last{box-shadow:inset 3px 0 0 var(--live)}
+.set.hist .row.note{grid-template-columns:28px 52px minmax(0,1fr) auto;background:rgba(255,190,60,.08);border-top:1px solid rgba(255,190,60,.45);cursor:text}
+.hist .row.note .no{color:#ffbe3c;font-size:13px;text-align:center}
+.hist .row.note .nt{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:700;color:#ffd27a;letter-spacing:.02em}
+.hnote{display:flex;gap:6px;align-items:center;padding:8px 0 0}
+.hnote[hidden]{display:none}
+.hnote input{flex:1;min-width:0;background:var(--raise);border:1px solid #ffbe3c;border-radius:7px;padding:7px 10px;color:var(--ink);font-size:14px}
 .hist .row.last .no{color:var(--live)}
 .set .row{grid-template-columns:28px minmax(0,1fr) auto}
 .set .no{font-family:var(--f-tag);font-variant-numeric:tabular-nums;color:var(--mute);font-size:12px}
@@ -303,7 +309,7 @@ details.tool .inner{display:flex;flex-direction:column;gap:10px;margin-top:12px}
   <header class="bar">
     <div class="brand"><i></i>Effect&amp;Telop VJ-System</div>
     <span class="status" id="status">読み込み中…</span>
-    <span class="kbd" title="アプリのバージョン">V3.1</span>
+    <span class="kbd" title="アプリのバージョン">V3.2</span>
     <span class="spacer"></span>
     <span class="kbd">全画面中 <b>Space</b>表示/消去 <b>N</b>注意事項 <b>A</b>案内 <b>1</b><b>2</b>固定案内 <b>Esc</b>戻る</span>
     <button class="gear" id="setOpen" type="button" title="設定（表示・動画・案内・注意事項・曲データ）" aria-label="設定を開く" aria-haspopup="dialog">
@@ -570,9 +576,13 @@ details.tool .inner{display:flex;flex-direction:column;gap:10px;margin-top:12px}
     <div class="col colR">
       <section class="card" id="histCard">
         <h2>履歴 <span class="count" id="histCount">0</span>
-          <span class="act"><button class="btn sm" id="histExport">CSV で保存</button><button class="btn sm ghost danger" id="histClear">履歴を消す</button></span>
+          <span class="act"><button class="btn sm" id="histNote" title="パートの区切りやメモを、履歴に書き込みます">✎ メモ</button><button class="btn sm" id="histExport">CSV で保存</button><button class="btn sm ghost danger" id="histClear">履歴を消す</button></span>
         </h2>
         <div class="set hist" id="hist"></div>
+        <form class="hnote" id="hnoteForm" hidden autocomplete="off">
+          <input id="hnoteIn" maxlength="80" placeholder="例：第2部　DJ ○○（Enter で書き込み）">
+          <button class="btn sm primary" type="submit">書き込む</button><button class="btn sm ghost" type="button" id="hnoteCancel">やめる</button>
+        </form>
       </section>
 
       <section class="card noticeEd" id="noticeCard">
@@ -739,14 +749,44 @@ details.tool .inner{display:flex;flex-direction:column;gap:10px;margin-top:12px}
     const box = $("#hist"); box.scrollTop = box.scrollHeight;
   }
   function renderSet() {
-    $("#histCount").textContent = history.length;
+    const songsN = history.filter(h => !isNote(h)).length;
+    $("#histCount").textContent = songsN;
     const box = $("#hist");
     if (!history.length) { box.innerHTML = `<div class="empty">まだ記録はありません。テロップを表示すると、ここに曲名と作品名が並びます。</div>`; return; }
-    box.innerHTML = history.map((h, i) => `<div class="row${i === history.length - 1 ? " last" : ""}" data-i="${i}">
-        <span class="no">${String(i + 1).padStart(2, "0")}</span>
+    let lastSong = -1; history.forEach((h, i) => { if (!isNote(h)) lastSong = i; });
+    let no = 0;
+    box.innerHTML = history.map((h, i) => isNote(h)
+      ? `<div class="row note" data-i="${i}" title="ダブルクリックで書き直す">
+        <span class="no">✎</span>
+        <span class="tm" title="${esc(fmtDate(h.t))}">${esc(fmtTime(h.t))}</span>
+        <div class="nt">${esc(h.note)}</div>
+        <div class="btns"><button class="btn icon sm" data-act="rm" title="このメモを消す" aria-label="このメモを消す">✕</button></div></div>`
+      : `<div class="row${i === lastSong ? " last" : ""}" data-i="${i}">
+        <span class="no">${String(++no).padStart(2, "0")}</span>
         <span class="tm" title="${esc(fmtDate(h.t))}">${esc(fmtTime(h.t))}</span>
         <div class="line" title="${esc(h.title)}　${esc(h.work || "")}"><span class="t">${esc(h.title)}</span><span class="m">${esc(h.work || "")}</span></div>
         <div class="btns"><button class="btn icon sm" data-act="rm" title="この記録を消す" aria-label="この記録を消す">✕</button></div></div>`).join("");
+  }
+  const isNote = h => h && typeof h.note === "string";
+  // a note in the history (e.g. the start of a part of the event); editing replaces the text, keeping its time
+  let noteEditing = -1;
+  function openNote(i = -1) {
+    noteEditing = i;
+    const f = $("#hnoteForm"), inp = $("#hnoteIn");
+    f.hidden = false; inp.value = i >= 0 ? history[i].note : "";
+    f.querySelector("[type=submit]").textContent = i >= 0 ? "書き直す" : "書き込む";
+    inp.focus(); inp.select();
+  }
+  function closeNote() { $("#hnoteForm").hidden = true; noteEditing = -1; }
+  function saveNote() {
+    const text = $("#hnoteIn").value.trim();
+    if (!text) { closeNote(); return; }
+    if (noteEditing >= 0 && isNote(history[noteEditing])) history[noteEditing] = { ...history[noteEditing], note: text };
+    else history.push({ t: new Date().toISOString(), note: text });
+    const added = noteEditing < 0;
+    saveHistory(); renderSet(); closeNote();
+    if (added) { const box = $("#hist"); box.scrollTop = box.scrollHeight; }
+    toast(added ? `履歴に「${text}」を書き込みました` : "メモを書き直しました");
   }
   function updateNow() {
     const s = byId(selectedId) || (!selectedId && manualSong) || null;
@@ -1682,8 +1722,13 @@ details.tool .inner{display:flex;flex-direction:column;gap:10px;margin-top:12px}
     if (!e.target.closest("[data-act=rm]")) return;
     const i = +e.target.closest(".row").dataset.i;
     const gone = history.splice(i, 1)[0]; saveHistory(); renderSet();
-    toast(`「${gone.title}」の記録を消しました`, { label: "元に戻す", run: () => { history.splice(i, 0, gone); saveHistory(); renderSet(); } });
+    toast(isNote(gone) ? `メモ「${gone.note}」を消しました` : `「${gone.title}」の記録を消しました`, { label: "元に戻す", run: () => { history.splice(i, 0, gone); saveHistory(); renderSet(); } });
   });
+  $("#hist").addEventListener("dblclick", e => { const row = e.target.closest(".row.note"); if (row && !e.target.closest("[data-act]")) openNote(+row.dataset.i); });
+  $("#histNote").addEventListener("click", () => openNote());
+  $("#hnoteForm").addEventListener("submit", e => { e.preventDefault(); saveNote(); });
+  $("#hnoteCancel").addEventListener("click", closeNote);
+  $("#hnoteIn").addEventListener("keydown", e => { if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); closeNote(); } });
   $("#histClear").addEventListener("click", e => {
     if (!history.length) return;
     if (!arm(e.currentTarget, `もう一度押すと ${history.length} 件を消します`)) return;
@@ -1694,7 +1739,9 @@ details.tool .inner{display:flex;flex-direction:column;gap:10px;margin-top:12px}
   $("#histExport").addEventListener("click", () => {
     if (!history.length) { toast("まだ記録はありません"); return; }
     const q = v => /[",\n\r]/.test(v) ? `"${v.replace(/"/g, '""')}"` : v;
-    const csv = "﻿番号,表示した日時,曲名,作品,アーティスト\r\n" + history.map((h, i) => [i + 1, fmtDate(h.t), h.title, h.work, h.artist].map(v => q(String(v))).join(",")).join("\r\n") + "\r\n";
+    let no = 0;   // songs are numbered; notes (parts of the event) get their own column
+    const csv = "﻿番号,表示した日時,曲名,作品,アーティスト,メモ\r\n" + history.map(h => (isNote(h)
+      ? ["", fmtDate(h.t), "", "", "", h.note] : [++no, fmtDate(h.t), h.title, h.work, h.artist, ""]).map(v => q(String(v ?? ""))).join(",")).join("\r\n") + "\r\n";
     const d = new Date(), name = `telop_history_${d.getFullYear()}${pad2(d.getMonth() + 1)}${pad2(d.getDate())}.csv`;
     const a = document.createElement("a");
     a.href = URL.createObjectURL(new Blob([csv], { type: "text/csv;charset=utf-8" })); a.download = name;
