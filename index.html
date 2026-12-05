@@ -197,6 +197,10 @@ body.output.idlecursor{cursor:none}
 .fx .card{background:rgba(8,9,14,.84);border-left:.55cqw solid var(--sun);box-shadow:0 1cqw 3cqw rgba(0,0,0,.35);transform:scaleX(0)}
 /* announcement: red label */
 .announce .ap{background:#d71e2b;border-radius:.3cqw;box-shadow:0 .4cqw 1.6cqw rgba(0,0,0,.35);padding:1cqh 2.6cqw}
+/* fixed announcements 1 / 2: text only, scrolling from right to left (a ticker) */
+.announce.ticker{overflow:hidden;justify-content:flex-start}
+.announce.ticker .ap{background:transparent!important;box-shadow:none;border-radius:0;padding:.4cqh 0;max-width:none;flex:none;will-change:transform;font-size:3.6cqw;
+  text-shadow:0 0 .04em #000,0 0 .14em rgba(0,0,0,.85),0 .15cqw .5cqw rgba(0,0,0,.8)}
 /* fullscreen / live mode */
 .stagebox.full{position:fixed;inset:0;z-index:50;border:0;border-radius:0;aspect-ratio:auto;background:#000;display:grid;place-items:center}
 .stagebox.full .stage{position:relative;inset:auto;width:min(100vw,calc(100vh * 16 / 9));height:min(100vh,calc(100vw * 9 / 16))}
@@ -338,7 +342,7 @@ details.tool .inner{display:flex;flex-direction:column;gap:10px;margin-top:12px}
   <header class="bar">
     <div class="brand"><i></i>Effect&amp;Telop VJ-System</div>
     <span class="status" id="status">読み込み中…</span>
-    <span class="kbd" title="アプリのバージョン">V3.26</span>
+    <span class="kbd" title="アプリのバージョン">V3.27</span>
     <span class="spacer"></span>
     <span class="kbd">全画面中 <b>Space</b>表示/消去 <b>N</b>注意事項 <b>A</b>案内 <b>1</b><b>2</b>固定案内 <b>B</b>前に戻す <b>Esc</b>戻る</span>
     <button class="gear" id="setOpen" type="button" title="設定（表示・動画・案内・注意事項・曲データ）" aria-label="設定を開く" aria-haspopup="dialog">
@@ -1566,10 +1570,36 @@ details.tool .inner{display:flex;flex-direction:column;gap:10px;margin-top:12px}
     while (ap.scrollWidth > limit && k > 0.3) { k -= 0.04; st.style.setProperty("--as", k.toFixed(2)); }
   }
   let announceSrc = "free";   // what is on screen: the free text ("free") or a fixed pattern ("p1" / "p2")
+  // Fixed announcements scroll right to left: the pattern that was started passes 10 times, then the other one
+  // 10 times, and so on until it is taken off (a pattern with no wording is skipped). Console and output each run it.
+  const TICK_REPEAT = 10;
+  const tk = { on: false, cur: "p1", n: 0, anim: null, texts: { p1: "", p2: "" } };
+  function tickerStop() { tk.on = false; if (tk.anim) { tk.anim.onfinish = null; tk.anim.cancel(); tk.anim = null; } $("#announce").classList.remove("ticker"); }
+  function tickerStart(start, texts) {
+    tickerStop();
+    tk.texts = { p1: String(texts.p1 || "").trim(), p2: String(texts.p2 || "").trim() };
+    tk.cur = tk.texts[start] ? start : (start === "p1" ? "p2" : "p1"); tk.n = 0; tk.on = true;
+    $("#announce").classList.add("ticker");
+    tickerPass();
+  }
+  function tickerPass() {
+    if (!tk.on) return;
+    const ap = $("#aOut"), st = $("#stage");
+    ap.textContent = tk.texts[tk.cur];
+    const W = st.clientWidth, w = ap.offsetWidth;
+    if (!W) { setTimeout(tickerPass, 300); return; }
+    const dur = (W + w) / (W * .13) * 1000;   // about 13% of the screen width per second, whatever the screen size
+    tk.anim = ap.animate([{ transform: `translateX(${W}px)` }, { transform: `translateX(${-w}px)` }], { duration: dur, easing: "linear" });
+    tk.anim.onfinish = () => {
+      if (!tk.on) return;
+      if (++tk.n >= TICK_REPEAT) { const other = tk.cur === "p1" ? "p2" : "p1"; if (tk.texts[other]) tk.cur = other; tk.n = 0; if (!OUTPUT) labelPresets(); }
+      tickerPass();
+    };
+  }
   const announceText = src => String((src === "free" ? notice.announce : notice[src]) || "").trim();
   function labelPresets() {
     ["p1", "p2"].forEach((k, i) => {
-      const b = $(`#${k}Btn`), on = announceShown && announceSrc === k, t = String(notice[k] || "").trim();
+      const b = $(`#${k}Btn`), on = announceShown && (tk.on ? tk.cur === k : announceSrc === k), t = String(notice[k] || "").trim();
       b.innerHTML = `${on ? "■" : "▶"} パターン${i + 1}<small>${esc(t || "（文言が空です）")}</small>`;
       b.classList.toggle("on", on); b.title = t;
     });
@@ -1578,7 +1608,8 @@ details.tool .inner{display:flex;flex-direction:column;gap:10px;margin-top:12px}
   }
   function renderAnnounce() {
     const a = $("#announce");
-    a.className = `announce pos-${notice.apos || "top"}${notice.apanel === false ? " nopanel" : ""}`;
+    a.className = `announce pos-${notice.apos || "top"}${notice.apanel === false ? " nopanel" : ""}${tk.on ? " ticker" : ""}`;
+    if (tk.on) return;
     $("#aOut").textContent = announceText(announceSrc);
     if (!a.hidden) fitAnnounce();
   }
@@ -1593,18 +1624,22 @@ details.tool .inner{display:flex;flex-direction:column;gap:10px;margin-top:12px}
     hideNotice();
     if (src === "free") { notice.recent = [text, ...(notice.recent || []).filter(t => t !== text)].slice(0, 10); renderRecent(); saveNotice(); }
     announceSrc = src;
+    if (src === "free") tickerStop();
     renderAnnounce();
-    $("#announce").hidden = false; announceShown = true; fitAnnounce();
+    $("#announce").hidden = false; announceShown = true;
+    if (src !== "free") { tickerStart(src, { p1: notice.p1, p2: notice.p2 }); } else fitAnnounce();
     labelPresets(); setAir(); txAnnounce();
   }
-  function txAnnounce() { tx("announce", { on: announceShown, text: announceText(announceSrc), apos: notice.apos, apanel: notice.apanel }); }
+  function txAnnounce() { tx("announce", { on: announceShown, text: announceText(announceSrc), apos: notice.apos, apanel: notice.apanel, ticker: announceSrc !== "free", src: announceSrc, p1: notice.p1, p2: notice.p2 }); }
   function hideAnnounce() {
     if (!announceShown) return;
     announceShown = false; txAnnounce(); announceShown = true;
+    tickerStop();
     $("#announce").hidden = true; announceShown = false;
     labelPresets(); setAir();
   }
-  const toggleAnnounce = src => (announceShown && announceSrc === src) ? hideAnnounce() : showAnnounce(src);
+  // pressing 1 or 2 while the scrolling announcement runs takes it off (whichever of the two is passing)
+  const toggleAnnounce = src => (announceShown && (announceSrc === src || (src !== "free" && announceSrc !== "free"))) ? hideAnnounce() : showAnnounce(src);
   $("#announceBtn").addEventListener("click", () => toggleAnnounce("free"));
   $("#p1Btn").addEventListener("click", () => toggleAnnounce("p1"));
   $("#p2Btn").addEventListener("click", () => toggleAnnounce("p2"));
@@ -2509,6 +2544,12 @@ details.tool .inner{display:flex;flex-direction:column;gap:10px;margin-top:12px}
     const applyNotice = m => { if (m.on) { notice = { ...notice, ...m.data }; noticeShown ? renderNotice() : showNotice(); } else hideNotice(); };
     const applyAnnounce = m => {
       if (!m.on) { hideAnnounce(); return; }
+      if (m.ticker) {
+        notice = { ...notice, apos: m.apos, apanel: m.apanel }; announceSrc = m.src || "p1";
+        if (!(announceShown && tk.on)) { $("#announce").hidden = false; announceShown = true; tickerStart(announceSrc, { p1: m.p1, p2: m.p2 }); renderAnnounce(); }
+        setAir(); return;
+      }
+      tickerStop();
       notice = { ...notice, announce: m.text, apos: m.apos, apanel: m.apanel }; announceSrc = "free";
       renderAnnounce(); $("#announce").hidden = false; announceShown = true; fitAnnounce(); setAir();
     };
@@ -2545,7 +2586,7 @@ details.tool .inner{display:flex;flex-direction:column;gap:10px;margin-top:12px}
         s: stageSettings(),
         song: liveOnOutput ? lastLiveSong : null, pattern: curPattern, video: liveOnOutput ? curVideo : null,
         notice: { on: noticeShown, data: notice },
-        announce: { on: announceShown, text: announceText(announceSrc), apos: notice.apos, apanel: notice.apanel } });
+        announce: { on: announceShown, text: announceText(announceSrc), apos: notice.apos, apanel: notice.apanel, ticker: announceSrc !== "free", src: tk.cur, p1: notice.p1, p2: notice.p2 } });
     };
     // with an extended desktop the output window goes straight onto the other screen, maximized.
     // Windows moves it (via the local server) once the page has loaded and said hello; the browser's own screen API is the fallback.
