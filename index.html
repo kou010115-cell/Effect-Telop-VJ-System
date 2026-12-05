@@ -303,7 +303,7 @@ details.tool .inner{display:flex;flex-direction:column;gap:10px;margin-top:12px}
   <header class="bar">
     <div class="brand"><i></i>Effect&amp;Telop VJ-System</div>
     <span class="status" id="status">読み込み中…</span>
-    <span class="kbd" title="アプリのバージョン">V3.0</span>
+    <span class="kbd" title="アプリのバージョン">V3.1</span>
     <span class="spacer"></span>
     <span class="kbd">全画面中 <b>Space</b>表示/消去 <b>N</b>注意事項 <b>A</b>案内 <b>1</b><b>2</b>固定案内 <b>Esc</b>戻る</span>
     <button class="gear" id="setOpen" type="button" title="設定（表示・動画・案内・注意事項・曲データ）" aria-label="設定を開く" aria-haspopup="dialog">
@@ -2194,6 +2194,7 @@ details.tool .inner{display:flex;flex-direction:column;gap:10px;margin-top:12px}
     if (bc) bc.onmessage = ev => {
       const m = ev.data || {};
       if (m.type === "ping" || m.type === "hello") { lastPing = Date.now(); setOut(); }
+      if (m.type === "hello" && placeWanted) { placeWanted = false; placeOutput(); }
       if (m.type === "padkey") { const f = PAD[m.code]; if (f && (!m.repeat || /^Key[UD]$/.test(m.code))) f(); }
       if (m.type === "hello") tx("state", {
         s: stageSettings(),
@@ -2201,19 +2202,30 @@ details.tool .inner{display:flex;flex-direction:column;gap:10px;margin-top:12px}
         notice: { on: noticeShown, data: notice },
         announce: { on: announceShown, text: announceText(announceSrc), apos: notice.apos, apanel: notice.apanel } });
     };
-    $("#outBtn").addEventListener("click", async () => {
-      if (!bc) { toast("このブラウザは2画面表示に対応していません。Microsoft Edge か Google Chrome で開いてください"); return; }
-      if (outWin && !outWin.closed) { outWin.focus(); toast("出力ウィンドウはすでに開いています"); return; }
-      outWin = window.open("index.html?output=1", "anisong-output", "popup,width=1280,height=720");
-      if (!outWin) { toast("出力ウィンドウを開けませんでした。ポップアップがブロックされていないか確認してください"); return; }
-      try {   // move it onto the other screen when the browser allows it (Edge/Chrome ask once for permission)
-        if (window.getScreenDetails) {
+    // with an extended desktop the output window goes straight onto the other screen, maximized.
+    // Windows moves it (via the local server) once the page has loaded and said hello; the browser's own screen API is the fallback.
+    let placeWanted = false;
+    async function placeOutput() {
+      let r = "";
+      try { r = (await (await fetch("api/placeoutput", { cache: "no-store" })).text()).trim(); } catch (e) {}
+      if (r === "ok") { toast("出力ウィンドウをもう一方の画面に最大化で出しました。ダブルクリックで全画面になります"); return; }
+      if (r === "single") { toast("画面が1つのため、この画面に出力ウィンドウを開きました（画面の「拡張」を選ぶと、もう一方の画面に自動で出ます）"); return; }
+      try {   // fallback: the browser's screen API (Edge/Chrome ask once for permission)
+        if (window.getScreenDetails && outWin && !outWin.closed) {
           const sd = await window.getScreenDetails();
           const other = sd.screens.find(x => x !== sd.currentScreen);
           if (other) { outWin.moveTo(other.availLeft, other.availTop); outWin.resizeTo(other.availWidth, other.availHeight); toast("出力ウィンドウをもう一方の画面に開きました。ダブルクリックで全画面にしてください"); return; }
         }
       } catch (e) {}
       toast("出力ウィンドウを開きました。プロジェクターの画面へドラッグして、ダブルクリックで全画面にしてください");
+    }
+    $("#outBtn").addEventListener("click", async () => {
+      if (!bc) { toast("このブラウザは2画面表示に対応していません。Microsoft Edge か Google Chrome で開いてください"); return; }
+      if (outWin && !outWin.closed) { outWin.focus(); placeOutput(); return; }   // already open: put it back on the other screen
+      outWin = window.open("index.html?output=1", "anisong-output", "popup,width=1280,height=720");
+      if (!outWin) { toast("出力ウィンドウを開けませんでした。ポップアップがブロックされていないか確認してください"); return; }
+      placeWanted = true;
+      setTimeout(() => { if (placeWanted) { placeWanted = false; placeOutput(); } }, 6000);   // in case hello never comes
     });
     window.addEventListener("beforeunload", () => { try { outWin && !outWin.closed && outWin.close(); } catch (e) {} });
     $("#pvFrame").src = "index.html?preview=1";   // only the console loads the preview (never the preview or output page itself)

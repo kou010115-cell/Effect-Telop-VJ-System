@@ -122,6 +122,75 @@ function Pick-Folder([string]$start) {
   try { if ($d.ShowDialog($f) -eq [System.Windows.Forms.DialogResult]::OK) { return $d.SelectedPath } else { return $null } }
   finally { $f.Close(); $d.Dispose() }
 }
+# Put the output window on the other screen, maximized (when the desktop is extended to a second screen)
+$winSrc = @"
+using System;
+using System.Text;
+using System.Collections.Generic;
+using System.Runtime.InteropServices;
+public static class EtvWin {
+  [StructLayout(LayoutKind.Sequential)] public struct RECT { public int Left, Top, Right, Bottom; }
+  [StructLayout(LayoutKind.Sequential)] public struct MONITORINFO { public int cbSize; public RECT rcMonitor; public RECT rcWork; public uint dwFlags; }
+  public delegate bool EnumWinProc(IntPtr h, IntPtr l);
+  public delegate bool EnumMonProc(IntPtr m, IntPtr dc, ref RECT r, IntPtr d);
+  [DllImport("user32.dll")] static extern bool EnumWindows(EnumWinProc f, IntPtr l);
+  [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern int GetWindowText(IntPtr h, StringBuilder s, int n);
+  [DllImport("user32.dll")] static extern bool IsWindowVisible(IntPtr h);
+  [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern int GetClassName(IntPtr h, StringBuilder s, int n);
+  [DllImport("user32.dll")] static extern bool ShowWindow(IntPtr h, int c);
+  [DllImport("user32.dll")] static extern bool SetWindowPos(IntPtr h, IntPtr a, int x, int y, int w, int hh, uint f);
+  [DllImport("user32.dll")] static extern bool EnumDisplayMonitors(IntPtr dc, IntPtr clip, EnumMonProc f, IntPtr d);
+  [DllImport("user32.dll")] static extern bool GetMonitorInfo(IntPtr m, ref MONITORINFO mi);
+  [DllImport("user32.dll")] static extern IntPtr MonitorFromWindow(IntPtr h, uint f);
+  [DllImport("user32.dll")] static extern IntPtr SetThreadDpiAwarenessContext(IntPtr c);
+  [DllImport("user32.dll")] static extern bool SetProcessDPIAware();
+  static List<IntPtr> Find(string part, string not) {
+    var list = new List<IntPtr>();
+    EnumWindows((h, l) => {
+      var cn = new StringBuilder(256); GetClassName(h, cn, 256);
+      if (IsWindowVisible(h) && cn.ToString().StartsWith("Chrome_WidgetWin")) {   // Edge / Chrome windows only (not Explorer etc.)
+        var sb = new StringBuilder(512); GetWindowText(h, sb, 512); string t = sb.ToString();
+        if (t.Contains(part) && (not == null || !t.Contains(not))) list.Add(h);
+      }
+      return true;
+    }, IntPtr.Zero);
+    return list;
+  }
+  // returns: ok / single (only one screen) / notfound
+  public static string Place(string app, string outMark) {
+    try { SetThreadDpiAwarenessContext(new IntPtr(-4)); } catch { try { SetProcessDPIAware(); } catch { } }
+    var outs = Find(app, null).FindAll(h => { var sb = new StringBuilder(512); GetWindowText(h, sb, 512); return sb.ToString().Contains(outMark); });
+    if (outs.Count == 0) return "notfound";
+    var mons = new List<IntPtr>();
+    EnumDisplayMonitors(IntPtr.Zero, IntPtr.Zero, (IntPtr m, IntPtr dc, ref RECT r, IntPtr d) => { mons.Add(m); return true; }, IntPtr.Zero);
+    if (mons.Count < 2) return "single";
+    var cons = Find(app, outMark);
+    IntPtr here = cons.Count > 0 ? MonitorFromWindow(cons[0], 1) : IntPtr.Zero;   // the screen the console is on
+    IntPtr target = IntPtr.Zero;
+    foreach (var m in mons) {
+      var mi = new MONITORINFO(); mi.cbSize = Marshal.SizeOf(typeof(MONITORINFO)); GetMonitorInfo(m, ref mi);
+      if (here == IntPtr.Zero ? (mi.dwFlags & 1) == 0 : m != here) { target = m; break; }
+    }
+    if (target == IntPtr.Zero) return "single";
+    var ti = new MONITORINFO(); ti.cbSize = Marshal.SizeOf(typeof(MONITORINFO)); GetMonitorInfo(target, ref ti);
+    IntPtr w = outs[0];
+    ShowWindow(w, 9);   // restore, so it can be moved
+    SetWindowPos(w, IntPtr.Zero, ti.rcWork.Left + 40, ti.rcWork.Top + 40, 960, 540, 0x0014);
+    ShowWindow(w, 3);   // maximize on that screen
+    return "ok";
+  }
+}
+"@
+function Place-Output {
+  if (-not ('EtvWin' -as [type])) { Add-Type -TypeDefinition $winSrc }
+  $mark = J '\uff08\u51fa\u529b\uff09'
+  for ($i = 0; $i -lt 15; $i++) {   # the window title can lag a moment behind the page
+    $r = [EtvWin]::Place('Effect&Telop VJ-System', $mark)
+    if ($r -ne 'notfound') { return $r }
+    Start-Sleep -Milliseconds 100
+  }
+  return 'notfound'
+}
 # Send a file in pieces (HTTP Range) so videos stream and seek without holding up the rest of the app
 function Send-File($req, $res, [string]$file, [string]$type) {
   $fs = [System.IO.File]::Open($file, [System.IO.FileMode]::Open, [System.IO.FileAccess]::Read, [System.IO.FileShare]::ReadWrite)
@@ -213,6 +282,11 @@ while ($listener.IsListening) {
         Send-Text $res (Get-VideoList) 'application/json; charset=utf-8'
       }
       else { Send-Text $res 'method not allowed' 'text/plain' 405 }
+    }
+    elseif ($path -eq '/api/placeoutput') {
+      $r = 'error'
+      try { $r = Place-Output } catch { Write-Host ('Place output: ' + $_.Exception.Message) }
+      Send-Text $res $r
     }
     elseif ($path -eq '/api/pickdir') {
       $picked = $null
