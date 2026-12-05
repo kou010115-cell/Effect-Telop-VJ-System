@@ -312,7 +312,7 @@ details.tool .inner{display:flex;flex-direction:column;gap:10px;margin-top:12px}
   <header class="bar">
     <div class="brand"><i></i>Effect&amp;Telop VJ-System</div>
     <span class="status" id="status">読み込み中…</span>
-    <span class="kbd" title="アプリのバージョン">V3.6</span>
+    <span class="kbd" title="アプリのバージョン">V3.7</span>
     <span class="spacer"></span>
     <span class="kbd">全画面中 <b>Space</b>表示/消去 <b>N</b>注意事項 <b>A</b>案内 <b>1</b><b>2</b>固定案内 <b>Esc</b>戻る</span>
     <button class="gear" id="setOpen" type="button" title="設定（表示・動画・案内・注意事項・曲データ）" aria-label="設定を開く" aria-haspopup="dialog">
@@ -569,6 +569,8 @@ details.tool .inner{display:flex;flex-direction:column;gap:10px;margin-top:12px}
               <option value="12">12 秒ごと</option>
               <option value="0">繰り返さない</option>
             </select></div>
+          <div class="field"><label for="s-intro">最初のカード（Title&gt; など）</label>
+            <select id="s-intro"><option value="0">出さない</option><option value="3">3 秒</option><option value="5" selected>5 秒（標準）</option><option value="8">8 秒</option><option value="10">10 秒</option></select></div>
           <div class="field"><label for="s-auto">自動で消す</label>
             <select id="s-auto"><option value="0">消さない</option><option value="6">6 秒後</option><option value="10" selected>10 秒後</option><option value="15">15 秒後</option><option value="30">30 秒後</option></select></div>
           <div class="field"><label for="s-qclear">検索欄の文字</label>
@@ -1691,7 +1693,8 @@ details.tool .inner{display:flex;flex-direction:column;gap:10px;margin-top:12px}
       shown = true; phase = "intro"; setAir(opts.test);
       if (!opts.test) addHistory(s);
       // first the centred "Title> / NOW PLAYING> / Artist>" card, then the telop motion
-      done([playIntro()]).then(() => {
+      const introMs = INTRO_MS();
+      done(introMs ? [playIntro(introMs)] : []).then(() => {
         if (token !== playToken || !shown) return;
         phase = "main";
         done(pattern(curPattern).in(els())).then(() => {
@@ -1701,7 +1704,7 @@ details.tool .inner{display:flex;flex-direction:column;gap:10px;margin-top:12px}
         });
       });
       const sec = opts.test ? 7 : (OUTPUT ? 0 : +$("#s-auto").value);
-      if (sec > 0) hideTimer = setTimeout(hide, sec * 1000 + INTRO_MS);
+      if (sec > 0) hideTimer = setTimeout(hide, sec * 1000 + introMs);
     };
     if (shown) {
       stopIdle();
@@ -1709,7 +1712,8 @@ details.tool .inner{display:flex;flex-direction:column;gap:10px;margin-top:12px}
     } else go();
   }
   // ---------- intro card ----------
-  const INTRO_MS = 3000;
+  // how long the card stays (setting: 最初のカード); it fades in and out over 0.4 s at each end
+  const INTRO_MS = () => Math.max(0, +($("#s-intro").value ?? 5)) * 1000;
   let phase = "main";
   function fillIntro(s) {
     $("#iWork").textContent = $("#iWork").dataset.full = s.work || ""; $("#irWork").hidden = !s.work;
@@ -1717,11 +1721,11 @@ details.tool .inner{display:flex;flex-direction:column;gap:10px;margin-top:12px}
     $("#iArtist").textContent = $("#iArtist").dataset.full = s.artist || ""; $("#irArtist").hidden = !s.artist;
     fitSoon();
   }
-  const playIntro = () => $("#intro").animate([
+  const playIntro = ms => { const f = Math.min(.3, 400 / ms); return $("#intro").animate([
     { opacity: 0, transform: "translateY(1.2cqh)", filter: "blur(.3cqw)" },
-    { opacity: 1, transform: "translateY(0cqh)", filter: "blur(0cqw)", offset: .14 },
-    { opacity: 1, transform: "translateY(0cqh)", filter: "blur(0cqw)", offset: .86 },
-    { opacity: 0, transform: "translateY(-1.2cqh)", filter: "blur(.3cqw)" }], { duration: INTRO_MS, easing: "ease-in-out", fill: "none" });
+    { opacity: 1, transform: "translateY(0cqh)", filter: "blur(0cqw)", offset: f },
+    { opacity: 1, transform: "translateY(0cqh)", filter: "blur(0cqw)", offset: 1 - f },
+    { opacity: 0, transform: "translateY(-1.2cqh)", filter: "blur(.3cqw)" }], { duration: ms, easing: "ease-in-out", fill: "none" }); };
   // leave whatever is on screen: during the intro just fade it, otherwise the pattern's own exit
   function leave() {
     if (phase !== "intro") return runOut();
@@ -1899,8 +1903,8 @@ details.tool .inner{display:flex;flex-direction:column;gap:10px;margin-top:12px}
     pvPost({ type: "try", song: plainSong(s), pattern: peekPattern(s.id), video: peekVideo(s) });
     $(".pvbox").classList.add("trying"); clearTimeout($(".pvbox")._t); $(".pvbox")._t = setTimeout(() => $(".pvbox").classList.remove("trying"), 10600);
   });
-  ["#s-layout", "#s-bg", "#s-auto", "#s-anim", "#s-idle", "#s-loop", "#s-font", "#s-wsize", "#s-tsize"].forEach(s => $(s).addEventListener("change", applyStage));
-  const SET_IDS = ["s-layout", "s-bg", "s-anim", "s-idle", "s-loop", "s-font", "s-wsize", "s-tsize"];
+  ["#s-layout", "#s-bg", "#s-auto", "#s-intro", "#s-anim", "#s-idle", "#s-loop", "#s-font", "#s-wsize", "#s-tsize"].forEach(s => $(s).addEventListener("change", applyStage));
+  const SET_IDS = ["s-layout", "s-bg", "s-intro", "s-anim", "s-idle", "s-loop", "s-font", "s-wsize", "s-tsize"];
   function stageSettings() { const o = {}; SET_IDS.forEach(id => o[id] = $("#" + id).value); return o; }
   function applyStage() {
     $("#stage").dataset.font = $("#s-font").value;
@@ -1918,9 +1922,9 @@ details.tool .inner{display:flex;flex-direction:column;gap:10px;margin-top:12px}
     st.classList.toggle("mode-video", bg === "video");
     tx("settings", { s: stageSettings() });
     if (!OUTPUT) { pvPost({ type: "settings", s: stageSettings() }); updatePreview(); }
-    if (!OUTPUT) try { localStorage.setItem(LKEY + "-ui", JSON.stringify({ l: $("#s-layout").value, mode: bg, b: bg, a: $("#s-auto").value, m: $("#s-anim").value, i: $("#s-idle").value, lp: $("#s-loop").value, f: $("#s-font").value, ws: $("#s-wsize").value, ts: $("#s-tsize").value })); } catch (e) {}
+    if (!OUTPUT) try { localStorage.setItem(LKEY + "-ui", JSON.stringify({ l: $("#s-layout").value, mode: bg, b: bg, a: $("#s-auto").value, it: $("#s-intro").value, m: $("#s-anim").value, i: $("#s-idle").value, lp: $("#s-loop").value, f: $("#s-font").value, ws: $("#s-wsize").value, ts: $("#s-tsize").value })); } catch (e) {}
   }
-  try { const u = JSON.parse(localStorage.getItem(LKEY + "-ui") || "null"); if (u) { $("#s-layout").value = u.l; $("#s-bg").value = ["both", "telop", "video"].includes(u.mode) ? u.mode : "both"; $("#s-auto").value = u.a; if (u.m) $("#s-anim").value = u.m; if (u.i) $("#s-idle").value = u.i; if (u.lp) $("#s-loop").value = u.lp; if (u.f) $("#s-font").value = u.f; if (u.ws) $("#s-wsize").value = u.ws; if (u.ts) $("#s-tsize").value = u.ts; } } catch (e) {}
+  try { const u = JSON.parse(localStorage.getItem(LKEY + "-ui") || "null"); if (u) { $("#s-layout").value = u.l; $("#s-bg").value = ["both", "telop", "video"].includes(u.mode) ? u.mode : "both"; $("#s-auto").value = u.a; if (u.it != null) $("#s-intro").value = u.it; if (u.m) $("#s-anim").value = u.m; if (u.i) $("#s-idle").value = u.i; if (u.lp) $("#s-loop").value = u.lp; if (u.f) $("#s-font").value = u.f; if (u.ws) $("#s-wsize").value = u.ws; if (u.ts) $("#s-tsize").value = u.ts; } } catch (e) {}
   applyStage();
 
   const sbox = $("#stagebox");
