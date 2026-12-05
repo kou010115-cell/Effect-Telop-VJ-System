@@ -284,8 +284,8 @@ body.preview .stagebox.full .onair{display:none}
 .set.hist .row .btn.icon{padding:1px 5px;font-size:10px}
 .set.hist .row:not(:hover) .btns{opacity:.35}
 .set.hist .line{min-width:0;display:flex;align-items:baseline;gap:1.2em;white-space:nowrap;overflow:hidden}
-.set.hist .line .t{flex:0 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis}
-.set.hist .line .m{flex:0 10 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;font-size:12px}
+.set.hist .line .t{flex:0 0 auto;max-width:100%;min-width:0;overflow:hidden;text-overflow:ellipsis}   /* the title keeps its full length first */
+.set.hist .line .m{flex:1 1 0;min-width:0;overflow:hidden;text-overflow:ellipsis;font-size:12px}   /* the work gets what is left */
 .hist .tm{font-family:var(--f-tag);font-variant-numeric:tabular-nums;color:var(--mute);font-size:12px}
 .hist .row.last{box-shadow:inset 3px 0 0 var(--live)}
 @keyframes rowflash{0%,40%{background:rgba(255,178,26,.28)}100%{background:transparent}}
@@ -336,7 +336,7 @@ details.tool .inner{display:flex;flex-direction:column;gap:10px;margin-top:12px}
   <header class="bar">
     <div class="brand"><i></i>Effect&amp;Telop VJ-System</div>
     <span class="status" id="status">読み込み中…</span>
-    <span class="kbd" title="アプリのバージョン">V3.23</span>
+    <span class="kbd" title="アプリのバージョン">V3.24</span>
     <span class="spacer"></span>
     <span class="kbd">全画面中 <b>Space</b>表示/消去 <b>N</b>注意事項 <b>A</b>案内 <b>1</b><b>2</b>固定案内 <b>B</b>前に戻す <b>Esc</b>戻る</span>
     <button class="gear" id="setOpen" type="button" title="設定（表示・動画・案内・注意事項・曲データ）" aria-label="設定を開く" aria-haspopup="dialog">
