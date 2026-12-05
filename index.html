@@ -336,9 +336,9 @@ details.tool .inner{display:flex;flex-direction:column;gap:10px;margin-top:12px}
   <header class="bar">
     <div class="brand"><i></i>Effect&amp;Telop VJ-System</div>
     <span class="status" id="status">読み込み中…</span>
-    <span class="kbd" title="アプリのバージョン">V3.22</span>
+    <span class="kbd" title="アプリのバージョン">V3.23</span>
     <span class="spacer"></span>
-    <span class="kbd">全画面中 <b>Space</b>表示/消去 <b>N</b>注意事項 <b>A</b>案内 <b>1</b><b>2</b>固定案内 <b>Esc</b>戻る</span>
+    <span class="kbd">全画面中 <b>Space</b>表示/消去 <b>N</b>注意事項 <b>A</b>案内 <b>1</b><b>2</b>固定案内 <b>B</b>前に戻す <b>Esc</b>戻る</span>
     <button class="gear" id="setOpen" type="button" title="設定（表示・動画・案内・注意事項・曲データ）" aria-label="設定を開く" aria-haspopup="dialog">
       <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" d="M10.3 4.3c.4-1.7 2.9-1.7 3.4 0a1.7 1.7 0 0 0 2.6 1.1c1.5-.9 3.3.8 2.4 2.4a1.7 1.7 0 0 0 1 2.5c1.8.5 1.8 3 0 3.4a1.7 1.7 0 0 0-1 2.6c.9 1.5-.9 3.3-2.4 2.4a1.7 1.7 0 0 0-2.6 1c-.4 1.8-2.9 1.8-3.4 0a1.7 1.7 0 0 0-2.5-1c-1.6.9-3.3-.9-2.4-2.4a1.7 1.7 0 0 0-1.1-2.6c-1.7-.4-1.7-2.9 0-3.4a1.7 1.7 0 0 0 1.1-2.5c-.9-1.6.8-3.3 2.4-2.4a1.7 1.7 0 0 0 2.5-1.1z"/><circle cx="12" cy="12" r="3" fill="none" stroke="currentColor" stroke-width="1.8"/></svg>
       <span>設定</span>
@@ -508,6 +508,7 @@ details.tool .inner{display:flex;flex-direction:column;gap:10px;margin-top:12px}
         <div class="controls">
           <button class="btn live" id="showBtn" disabled>▶ 表示</button>
           <button class="btn" id="hideBtn">■ 消す</button>
+          <button class="btn" id="backBtn" disabled title="ひとつ前に出したテロップをもう一度出します（キー：B）">⏮ 前に戻す</button>
           <span class="spacer"></span>
           <span class="aastat" id="aaStat" hidden title="自動案内（設定の「案内・アナウンス」で変更）">自動案内 ON</span>
           <span class="animro" id="liveAnim" title="いま出力中の動画と動き（確認用）"><i>動画</i><b id="liveVid">—</b><i>動き</i><b id="livePat">—</b></span>
@@ -1776,12 +1777,38 @@ details.tool .inner{display:flex;flex-direction:column;gap:10px;margin-top:12px}
   }
   function chooseVideo(s) { const v = peekVideo(s); pendV = null; if (v) lastVideoF = v.f; return v; }
 
+  // ---------- back: the telop shown before the current one ----------
+  // liveLog holds every song put on air, in order. 「前に戻す」 while a song is on air takes it off the log (it was
+  // usually a mistake), drops it from the history when it is the last entry, and shows the one before again.
+  // When nothing is on air, it shows the last song again.
+  const liveLog = [];
+  function backTarget() {
+    if (shown && !airTest) return liveLog.length >= 2 ? liveLog[liveLog.length - 2] : null;
+    return liveLog[liveLog.length - 1] || null;
+  }
+  function updateBack() { const b = $("#backBtn"); if (b) { const t = backTarget(); b.disabled = !t; b.title = t ? `「${t.title}」をもう一度出します（キー：B）` : "ひとつ前に出したテロップをもう一度出します（キー：B）"; } }
+  function goBack() {
+    const target = backTarget();
+    if (!target) { toast("戻れるテロップがありません"); return; }
+    let undo = null;
+    if (shown && !airTest) {
+      const wrong = liveLog.pop();
+      const last = history[history.length - 1];
+      if (last && !isNote(last) && last.title === wrong.title && last.work === wrong.work && last.artist === wrong.artist) {
+        const gone = history.pop(); saveHistory(); renderSet();
+        undo = { label: "履歴に残す", run: () => { history.push(gone); saveHistory(); renderSet(); } };
+      }
+    }
+    showSong(byId(target.id) || target, { back: true });
+    updateBack();
+    toast(`「${target.title}」に戻しました`, undo);
+  }
   function showSong(s, opts = {}) {
     if (!s) return;
     hideNotice();
     const nextPattern = opts.pattern != null ? opts.pattern : choosePattern(s.id);
     const nextVideo = opts.video !== undefined ? opts.video : (OUTPUT ? null : chooseVideo(s));
-    if (!opts.test) { liveOnOutput = true; lastLiveSong = plainSong(s); tx("show", { song: lastLiveSong, pattern: nextPattern, video: nextVideo }); if (!OUTPUT) { aaOnShow(); clearSearch(); } }
+    if (!opts.test) { liveOnOutput = true; lastLiveSong = plainSong(s); tx("show", { song: lastLiveSong, pattern: nextPattern, video: nextVideo }); if (!OUTPUT) { aaOnShow(); clearSearch(); if (!opts.back) { liveLog.push(lastLiveSong); if (liveLog.length > 100) liveLog.shift(); } updateBack(); } }
     vShow(nextVideo);
     const t = $("#telop");
     clearTimeout(hideTimer); clearTimeout(ghostTimer);
@@ -1869,7 +1896,7 @@ details.tool .inner{display:flex;flex-direction:column;gap:10px;margin-top:12px}
     });
   }
   let airTest = false;
-  function setAir(test) {
+  function setAir(test) { if (!OUTPUT && typeof updateBack === "function") updateBack();
     if (test !== undefined) airTest = !!test;
     if (!shown) airTest = false;
     const o = $("#onair"), parts = [];
@@ -2012,6 +2039,7 @@ details.tool .inner{display:flex;flex-direction:column;gap:10px;margin-top:12px}
 
   $("#showBtn").addEventListener("click", () => showSong(byId(selectedId) || (!selectedId && manualSong) || null));
   $("#hideBtn").addEventListener("click", hide);
+  $("#backBtn").addEventListener("click", goBack);
   // ---------- preview of the next song (an iframe running this page with ?preview=1) ----------
   const SAMPLE = { id: "", title: "曲名がここに大きく出ます", artist: "アーティスト名", work: "タイアップ作品名", type: "OP", year: "" };
   const nextSong = () => byId(selectedId) || (!selectedId && manualSong) || null;
@@ -2159,6 +2187,7 @@ details.tool .inner{display:flex;flex-direction:column;gap:10px;margin-top:12px}
   const PAD = {
     KeyS: () => { const s = nextSong() || byId(setlist[setPos]); if (s) showSong(s); else toast("表示する曲を選んでください"); },
     KeyH: () => { if (noticeShown) hideNotice(); hide(); },
+    KeyB: () => goBack(),
     KeyT: () => $("#tryBtn").click(),
     KeyR: () => $("#rerollBtn").click(),
     Digit1: () => toggleAnnounce("p1"), Numpad1: () => toggleAnnounce("p1"),
@@ -2189,6 +2218,7 @@ details.tool .inner{display:flex;flex-direction:column;gap:10px;margin-top:12px}
     if (e.key === "Escape" && full) { exitFull(); return; }
     if (e.key === " ") { e.preventDefault(); if (noticeShown) hideNotice(); else if (shown) hide(); else showSong(byId(selectedId) || byId(setlist[setPos]) || manualSong); }
     else if (e.key === "n" || e.key === "N") { e.preventDefault(); noticeShown ? hideNotice() : showNotice(); }
+    else if (e.key === "b" || e.key === "B") { e.preventDefault(); goBack(); }
     else if (e.key === "a" || e.key === "A") { e.preventDefault(); toggleAnnounce("free"); }
     else if (e.key === "1") { e.preventDefault(); toggleAnnounce("p1"); }
     else if (e.key === "2") { e.preventDefault(); toggleAnnounce("p2"); }
