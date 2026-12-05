@@ -317,7 +317,7 @@ details.tool .inner{display:flex;flex-direction:column;gap:10px;margin-top:12px}
   <header class="bar">
     <div class="brand"><i></i>Effect&amp;Telop VJ-System</div>
     <span class="status" id="status">読み込み中…</span>
-    <span class="kbd" title="アプリのバージョン">V4.1</span>
+    <span class="kbd" title="アプリのバージョン">V4.2</span>
     <span class="spacer"></span>
     <span class="kbd">全画面中 <b>Space</b>表示/消去 <b>N</b>注意事項 <b>A</b>案内 <b>1</b><b>2</b>固定案内 <b>Esc</b>戻る</span>
     <button class="gear" id="setOpen" type="button" title="設定（表示・動画・案内・注意事項・曲データ）" aria-label="設定を開く" aria-haspopup="dialog">
@@ -538,6 +538,7 @@ details.tool .inner{display:flex;flex-direction:column;gap:10px;margin-top:12px}
               <option value="p11">パターン11：デコード（文字化けから復元）</option>
               <option value="p12">パターン12：カード（暗い箱）</option>
               <option value="p13">パターン13：クロス（左右から集まる）</option>
+              <option value="p14">パターン14：ピンホイール（回転しながら出る）</option>
             </select></div>
           <div class="field"><label for="s-font">文字（フォント）</label>
             <select id="s-font">
@@ -1324,6 +1325,25 @@ details.tool .inner{display:flex;flex-direction:column;gap:10px;margin-top:12px}
           A(e.artist, [SHOW, { opacity: 0, transform: "translateX(45cqw)", filter: "blur(.4cqw)" }], { duration: 450, easing: IN }),
           ...e.chars.map((c, i) => A(c, [SHOW, { opacity: 0, transform: `translateX(${(i < n / 2 ? -1 : 1) * 55}cqw)`, filter: "blur(.5cqw)" }], { duration: 500, delay: 80, easing: IN }))];
       } },
+
+    { name: "ピンホイール",   // each letter spins out of a dot (neighbours turn opposite ways), overshoots a little and settles
+      in: e => {
+        const n = e.chars.length;
+        return [vis(e.title),
+          ...e.chars.map((c, i) => c.animate([
+            { opacity: 0, transform: `rotate(${i % 2 ? -360 : 360}deg) scale(0)` },
+            { opacity: 1, offset: .3 },
+            { opacity: 1, transform: "rotate(-8deg) scale(1.15)", offset: .75 },
+            { opacity: 1, transform: "rotate(0deg) scale(1)" }],
+            { duration: 1000, delay: 50 + i * 80, fill: "both", easing: "cubic-bezier(.2,.8,.3,1)" })),
+          A(e.meta, [{ opacity: 0, transform: "rotate(-6deg) scale(.6)" }, SHOW], { duration: 700, delay: 100 }),
+          A(e.artist, [{ opacity: 0, transform: "rotate(6deg) scale(.6)" }, SHOW], { duration: 700, delay: 300 + n * 80 })];
+      },
+      idle: (e, k) => e.chars.map((c, i) => L(c, [{ transform: "rotate(0deg)" }, { transform: `rotate(${(i % 2 ? -4 : 4) * k}deg)` }], { duration: 1500 + (i % 3) * 200, delay: i * 70 })),
+      out: e => [
+        A(e.meta, [SHOW, { opacity: 0, transform: "rotate(-6deg) scale(.6)" }], { duration: 400, easing: IN }),
+        A(e.artist, [SHOW, { opacity: 0, transform: "rotate(6deg) scale(.6)" }], { duration: 400, easing: IN }),
+        ...e.chars.map((c, i) => A(c, [SHOW, { opacity: 0, transform: `rotate(${i % 2 ? 360 : -360}deg) scale(0)` }], { duration: 550, delay: i * 40, easing: IN }))] },
   ];
 
   let idleAnims = [];
