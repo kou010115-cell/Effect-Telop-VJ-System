@@ -312,7 +312,7 @@ details.tool .inner{display:flex;flex-direction:column;gap:10px;margin-top:12px}
   <header class="bar">
     <div class="brand"><i></i>Effect&amp;Telop VJ-System</div>
     <span class="status" id="status">読み込み中…</span>
-    <span class="kbd" title="アプリのバージョン">V3.7</span>
+    <span class="kbd" title="アプリのバージョン">V3.8</span>
     <span class="spacer"></span>
     <span class="kbd">全画面中 <b>Space</b>表示/消去 <b>N</b>注意事項 <b>A</b>案内 <b>1</b><b>2</b>固定案内 <b>Esc</b>戻る</span>
     <button class="gear" id="setOpen" type="button" title="設定（表示・動画・案内・注意事項・曲データ）" aria-label="設定を開く" aria-haspopup="dialog">
@@ -573,6 +573,8 @@ details.tool .inner{display:flex;flex-direction:column;gap:10px;margin-top:12px}
             <select id="s-intro"><option value="0">出さない</option><option value="3">3 秒</option><option value="5" selected>5 秒（標準）</option><option value="8">8 秒</option><option value="10">10 秒</option></select></div>
           <div class="field"><label for="s-auto">自動で消す</label>
             <select id="s-auto"><option value="0">消さない</option><option value="6">6 秒後</option><option value="10" selected>10 秒後</option><option value="15">15 秒後</option><option value="30">30 秒後</option></select></div>
+          <div class="field"><label for="s-outfull">出力ウィンドウ（2画面）</label>
+            <select id="s-outfull"><option value="1" selected>もう一方の画面に全画面で出す</option><option value="0">もう一方の画面に最大化で出す</option></select></div>
           <div class="field"><label for="s-qclear">検索欄の文字</label>
             <select id="s-qclear"><option value="1" selected>ステージに出したら消す</option><option value="0">そのまま残す</option></select></div>
         </div>
@@ -1782,6 +1784,8 @@ details.tool .inner{display:flex;flex-direction:column;gap:10px;margin-top:12px}
 
   // ---------- events ----------
   // after a song goes on air the search box empties, so the next song can be typed straight away (setting: 検索欄の文字)
+  try { const v = localStorage.getItem(LKEY + "-outfull"); if (v === "0" || v === "1") $("#s-outfull").value = v; } catch (e) {}
+  $("#s-outfull").addEventListener("change", () => { try { localStorage.setItem(LKEY + "-outfull", $("#s-outfull").value); } catch (e) {} });
   const QCKEY = LKEY + "-qclear";
   try { const v = localStorage.getItem(QCKEY); if (v === "0" || v === "1") $("#s-qclear").value = v; } catch (e) {}
   $("#s-qclear").addEventListener("change", () => { try { localStorage.setItem(QCKEY, $("#s-qclear").value); } catch (e) {} });
@@ -2274,7 +2278,7 @@ details.tool .inner{display:flex;flex-direction:column;gap:10px;margin-top:12px}
     document.addEventListener("selectstart", e => e.preventDefault());
     document.addEventListener("mousedown", e => { if (e.detail > 1) e.preventDefault(); });   // no word selection on double-click
     document.addEventListener("keydown", e => {
-      if (e.key === "f" || e.key === "F") goFull();
+      if ((e.key === "f" || e.key === "F" || e.code === "KeyF") && !e.ctrlKey && !e.altKey) goFull();
       if ((e.ctrlKey || e.metaKey) && (e.key === "a" || e.key === "A") && !e.altKey) { e.preventDefault(); unselect(); }   // no select-all
       // the left-hand keypad also works while the output window has focus: pass Ctrl+Alt keys to the console
       if (e.ctrlKey && e.altKey && !e.shiftKey && !e.metaKey && bc) { e.preventDefault(); bc.postMessage({ type: "padkey", code: e.code, repeat: e.repeat }); }
@@ -2337,8 +2341,10 @@ details.tool .inner{display:flex;flex-direction:column;gap:10px;margin-top:12px}
     let placeWanted = false;
     async function placeOutput() {
       let r = "";
-      try { r = (await (await fetch("api/placeoutput", { cache: "no-store" })).text()).trim(); } catch (e) {}
-      if (r === "ok") { toast("出力ウィンドウをもう一方の画面に最大化で出しました。ダブルクリックで全画面になります"); return; }
+      const full = $("#s-outfull").value === "1";
+      try { r = (await (await fetch(`api/placeoutput?full=${full ? 1 : 0}`, { cache: "no-store" })).text()).trim(); } catch (e) {}
+      if (r === "full") { toast("出力ウィンドウをもう一方の画面に全画面で出しました（解除は出力ウィンドウで Esc）"); return; }
+      if (r === "ok") { toast(full ? "出力ウィンドウをもう一方の画面に最大化で出しました。全画面にならなかったので、出力ウィンドウをダブルクリックしてください" : "出力ウィンドウをもう一方の画面に最大化で出しました。ダブルクリックで全画面になります"); return; }
       if (r === "single") { toast("画面が1つのため、この画面に出力ウィンドウを開きました（画面の「拡張」を選ぶと、もう一方の画面に自動で出ます）"); return; }
       try {   // fallback: the browser's screen API (Edge/Chrome ask once for permission)
         if (window.getScreenDetails && outWin && !outWin.closed) {

@@ -144,6 +144,23 @@ public static class EtvWin {
   [DllImport("user32.dll")] static extern IntPtr MonitorFromWindow(IntPtr h, uint f);
   [DllImport("user32.dll")] static extern IntPtr SetThreadDpiAwarenessContext(IntPtr c);
   [DllImport("user32.dll")] static extern bool SetProcessDPIAware();
+  [DllImport("user32.dll")] static extern IntPtr GetForegroundWindow();
+  [DllImport("user32.dll")] static extern bool SetForegroundWindow(IntPtr h);
+  [DllImport("user32.dll")] static extern bool BringWindowToTop(IntPtr h);
+  [DllImport("user32.dll")] static extern uint GetWindowThreadProcessId(IntPtr h, IntPtr p);
+  [DllImport("user32.dll")] static extern bool AttachThreadInput(uint a, uint b, bool f);
+  [DllImport("kernel32.dll")] static extern uint GetCurrentThreadId();
+  [DllImport("user32.dll")] static extern void keybd_event(byte vk, byte sc, uint f, UIntPtr x);
+  // bring a window to the front (Windows only lets the active program do that, so borrow its input queue for a moment)
+  static bool Activate(IntPtr w) {
+    if (GetForegroundWindow() == w) return true;
+    uint me = GetCurrentThreadId(), fg = GetWindowThreadProcessId(GetForegroundWindow(), IntPtr.Zero);
+    bool att = fg != 0 && fg != me && AttachThreadInput(me, fg, true);
+    BringWindowToTop(w); SetForegroundWindow(w);
+    if (att) AttachThreadInput(me, fg, false);
+    System.Threading.Thread.Sleep(150);
+    return GetForegroundWindow() == w;
+  }
   static List<IntPtr> Find(string part, string not) {
     var list = new List<IntPtr>();
     EnumWindows((h, l) => {
@@ -156,8 +173,8 @@ public static class EtvWin {
     }, IntPtr.Zero);
     return list;
   }
-  // returns: ok / single (only one screen) / notfound
-  public static string Place(string app, string outMark) {
+  // returns: full (moved, maximized and full screen) / ok (moved and maximized) / single (only one screen) / notfound
+  public static string Place(string app, string outMark, bool full) {
     try { SetThreadDpiAwarenessContext(new IntPtr(-4)); } catch { try { SetProcessDPIAware(); } catch { } }
     var outs = Find(app, null).FindAll(h => { var sb = new StringBuilder(512); GetWindowText(h, sb, 512); return sb.ToString().Contains(outMark); });
     if (outs.Count == 0) return "notfound";
@@ -177,15 +194,23 @@ public static class EtvWin {
     ShowWindow(w, 9);   // restore, so it can be moved
     SetWindowPos(w, IntPtr.Zero, ti.rcWork.Left + 40, ti.rcWork.Top + 40, 960, 540, 0x0014);
     ShowWindow(w, 3);   // maximize on that screen
-    return "ok";
+    if (!full) return "ok";
+    // full screen: press F in the output window (the page goes full screen on F, as when it is pressed by hand),
+    // then hand the keyboard back to the console. F is only sent when the output window really is in front.
+    System.Threading.Thread.Sleep(300);
+    if (!Activate(w)) return "ok";
+    keybd_event(0x46, 0, 0, UIntPtr.Zero); keybd_event(0x46, 0, 2, UIntPtr.Zero);
+    System.Threading.Thread.Sleep(500);
+    if (cons.Count > 0) Activate(cons[0]);
+    return "full";
   }
 }
 "@
-function Place-Output {
+function Place-Output([bool]$full) {
   if (-not ('EtvWin' -as [type])) { Add-Type -TypeDefinition $winSrc }
   $mark = J '\uff08\u51fa\u529b\uff09'
   for ($i = 0; $i -lt 15; $i++) {   # the window title can lag a moment behind the page
-    $r = [EtvWin]::Place('Effect&Telop VJ-System', $mark)
+    $r = [EtvWin]::Place('Effect&Telop VJ-System', $mark, $full)
     if ($r -ne 'notfound') { return $r }
     Start-Sleep -Milliseconds 100
   }
@@ -285,7 +310,7 @@ while ($listener.IsListening) {
     }
     elseif ($path -eq '/api/placeoutput') {
       $r = 'error'
-      try { $r = Place-Output } catch { Write-Host ('Place output: ' + $_.Exception.Message) }
+      try { $r = Place-Output ($req.QueryString['full'] -eq '1') } catch { Write-Host ('Place output: ' + $_.Exception.Message) }
       Send-Text $res $r
     }
     elseif ($path -eq '/api/pickdir') {
