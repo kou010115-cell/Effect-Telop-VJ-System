@@ -317,7 +317,7 @@ details.tool .inner{display:flex;flex-direction:column;gap:10px;margin-top:12px}
   <header class="bar">
     <div class="brand"><i></i>Effect&amp;Telop VJ-System</div>
     <span class="status" id="status">読み込み中…</span>
-    <span class="kbd" title="アプリのバージョン">V4.2</span>
+    <span class="kbd" title="アプリのバージョン">V3.12</span>
     <span class="spacer"></span>
     <span class="kbd">全画面中 <b>Space</b>表示/消去 <b>N</b>注意事項 <b>A</b>案内 <b>1</b><b>2</b>固定案内 <b>Esc</b>戻る</span>
     <button class="gear" id="setOpen" type="button" title="設定（表示・動画・案内・注意事項・曲データ）" aria-label="設定を開く" aria-haspopup="dialog">
@@ -974,7 +974,7 @@ details.tool .inner{display:flex;flex-direction:column;gap:10px;margin-top:12px}
     const term = t.classList.contains("term"), cur = el => term ? parseFloat(getComputedStyle(el).fontSize) * .75 : 0;
     const ti = $("#tTitle"), wk = $("#tWork");
     fitTitle(ti, tw - (term ? pseudoWidth(ti) : 0) - cur(ti));
-    // work / artist / intro lines are drawn about 13% larger than before V4.0: the floor and the two-line point are
+    // work / artist / intro lines are drawn about 13% larger than before V3.10: the floor and the two-line point are
     // lowered by the same amount, so a name only wraps where it wrapped before
     fitSplit(wk, tw - (term ? pseudoWidth(wk.closest(".meta")) : 0) - cur(wk), .53, .66);
     fitText($("#tArtist"), tw - cur($("#tArtist")), .53);
