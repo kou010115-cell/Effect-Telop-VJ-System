@@ -325,7 +325,7 @@ details.tool .inner{display:flex;flex-direction:column;gap:10px;margin-top:12px}
   <header class="bar">
     <div class="brand"><i></i>Effect&amp;Telop VJ-System</div>
     <span class="status" id="status">読み込み中…</span>
-    <span class="kbd" title="アプリのバージョン">V3.15</span>
+    <span class="kbd" title="アプリのバージョン">V3.16</span>
     <span class="spacer"></span>
     <span class="kbd">全画面中 <b>Space</b>表示/消去 <b>N</b>注意事項 <b>A</b>案内 <b>1</b><b>2</b>固定案内 <b>Esc</b>戻る</span>
     <button class="gear" id="setOpen" type="button" title="設定（表示・動画・案内・注意事項・曲データ）" aria-label="設定を開く" aria-haspopup="dialog">
@@ -2230,6 +2230,13 @@ details.tool .inner{display:flex;flex-direction:column;gap:10px;margin-top:12px}
     updateNow();
     showSong(manualSong);
   });
+  // Enter in these fields never puts the song on air (only the "この内容で表示" button does); it moves to the next field
+  MF.forEach((k, i) => $("#m-" + k).addEventListener("keydown", e => {
+    if (e.key !== "Enter" || e.isComposing || e.keyCode === 229) return;
+    e.preventDefault();
+    const next = MF[i + 1] && $("#m-" + MF[i + 1]);
+    if (next) next.focus();
+  }));
   $("#mSaveBtn").addEventListener("click", () => {
     const r = manualValues();
     if (!r.title) { toast("曲名を入力してください"); $("#m-title").focus(); return; }
