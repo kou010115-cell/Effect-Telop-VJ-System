@@ -280,6 +280,8 @@ body.preview .stagebox.full .onair{display:none}
 .set.hist .line .m{flex:0 10 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;font-size:12px}
 .hist .tm{font-family:var(--f-tag);font-variant-numeric:tabular-nums;color:var(--mute);font-size:12px}
 .hist .row.last{box-shadow:inset 3px 0 0 var(--live)}
+@keyframes rowflash{0%,40%{background:rgba(255,178,26,.28)}100%{background:transparent}}
+#list .row.flash{animation:rowflash 1.6s ease-out}
 .set.hist .row.note{grid-template-columns:24px minmax(0,1fr) auto;background:rgba(255,190,60,.08);border-top:1px solid rgba(255,190,60,.45);cursor:text}
 .hist .row.note .no{color:#ffbe3c;font-size:12px;text-align:center}
 .hist .row.note .nt{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:700;font-size:13px;color:#ffd27a;letter-spacing:.02em}
@@ -317,7 +319,7 @@ details.tool .inner{display:flex;flex-direction:column;gap:10px;margin-top:12px}
   <header class="bar">
     <div class="brand"><i></i>Effect&amp;Telop VJ-System</div>
     <span class="status" id="status">読み込み中…</span>
-    <span class="kbd" title="アプリのバージョン">V3.12</span>
+    <span class="kbd" title="アプリのバージョン">V3.13</span>
     <span class="spacer"></span>
     <span class="kbd">全画面中 <b>Space</b>表示/消去 <b>N</b>注意事項 <b>A</b>案内 <b>1</b><b>2</b>固定案内 <b>Esc</b>戻る</span>
     <button class="gear" id="setOpen" type="button" title="設定（表示・動画・案内・注意事項・曲データ）" aria-label="設定を開く" aria-haspopup="dialog">
@@ -670,6 +672,21 @@ details.tool .inner{display:flex;flex-direction:column;gap:10px;margin-top:12px}
   }
 
   let saveTimer = null, saving = Promise.resolve();
+  const SAVE_FAIL = "songs.csv に保存できませんでした。Excel などで songs.csv を開いている場合は閉じてから、もう一度操作してください（それでもだめなときは、Effect&Telop VJ-System を起動し直してください）";
+  // save right away and report whether songs.csv was really written
+  function persistNow() {
+    if (OUTPUT) return Promise.resolve(false);
+    if (store.mode === "local") { persist(); return Promise.resolve(true); }
+    clearTimeout(saveTimer);
+    const csv = toCSV(), set = JSON.stringify(setKeys());
+    const job = saving.then(async () => {
+      const a = await fetch("api/db", { method: "PUT", body: csv, headers: { "Content-Type": "text/plain; charset=utf-8" } });
+      const b = await fetch("api/setlist", { method: "PUT", body: set, headers: { "Content-Type": "application/json" } });
+      return a.ok && b.ok;
+    }).catch(() => false);
+    saving = job;
+    return job;
+  }
   function persist() {
     if (OUTPUT) return;
     if (store.mode === "local") {
@@ -683,7 +700,7 @@ details.tool .inner{display:flex;flex-direction:column;gap:10px;margin-top:12px}
         const a = await fetch("api/db", { method: "PUT", body: csv, headers: { "Content-Type": "text/plain; charset=utf-8" } });
         const b = await fetch("api/setlist", { method: "PUT", body: set, headers: { "Content-Type": "application/json" } });
         if (!a.ok || !b.ok) throw new Error("save");
-      }).catch(() => toast("songs.csv に保存できませんでした。アプリが止まっている可能性があります。いったん閉じて、Effect&Telop VJ-System を起動し直してください"));
+      }).catch(() => toast(SAVE_FAIL));
     }, 250);
   }
 
@@ -2184,8 +2201,14 @@ details.tool .inner{display:flex;flex-direction:column;gap:10px;margin-top:12px}
     const hit = songs.find(x => key(x) === k);
     if (hit) { toast(`「${hit.title}」はすでにデータベースにあります`); select(hit.id, false); return; }
     const s2 = { id: uid(), ...clean({ ...r, src: "手入力" }) };
-    songs.push(s2); persist(); render();
-    toast(`「${r.title}」をデータベースに登録しました`);
+    songs.push(s2);
+    // show the new song in the list: clear a search that would hide it, select it and scroll to it (it is added at the end)
+    if ($("#q").value && !filtered().some(x => x.id === s2.id)) $("#q").value = "";
+    selectedId = s2.id; manualSong = null;
+    render(); updateNow();
+    const row = document.querySelector(`#list .row[data-id="${CSS.escape(s2.id)}"]`);
+    if (row) { row.scrollIntoView({ block: "center" }); row.classList.add("flash"); setTimeout(() => row.classList.remove("flash"), 1600); }
+    persistNow().then(ok => toast(ok ? `「${r.title}」をデータベースに登録しました（songs.csv に保存しました）` : SAVE_FAIL));
   });
   $("#mClearBtn").addEventListener("click", () => { MF.forEach(k => $("#m-" + k).value = ""); manualSong = null; updateNow(); $("#m-title").focus(); });
   MF.forEach(k => $("#m-" + k).addEventListener("input", () => {   // typing here makes the typed song the next song (shown in the preview)
