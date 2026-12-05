@@ -269,15 +269,20 @@ body.preview .stagebox.full .onair{display:none}
 @media (max-width:520px){.form{grid-template-columns:minmax(0,1fr)}}
 
 .set{display:flex;flex-direction:column;gap:0;margin:0 -14px;border-top:1px solid var(--line);max-height:300px;overflow:auto}
-.set.hist .row{grid-template-columns:28px 52px minmax(0,1fr) auto;align-items:center;padding-block:6px}
+/* history: compact rows (about 30 on screen in Full HD); the time is not shown, it is in the tooltip and the CSV */
+.set.hist .row{grid-template-columns:24px minmax(0,1fr) auto;align-items:center;gap:8px;padding-block:3px;line-height:1.4}
+.set.hist .row .t{font-size:13px}
+.set.hist .row .no{font-size:11px}
+.set.hist .row .btn.icon{padding:1px 5px;font-size:10px}
+.set.hist .row:not(:hover) .btns{opacity:.35}
 .set.hist .line{min-width:0;display:flex;align-items:baseline;gap:1.2em;white-space:nowrap;overflow:hidden}
 .set.hist .line .t{flex:0 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis}
-.set.hist .line .m{flex:0 10 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;font-size:13px}
+.set.hist .line .m{flex:0 10 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;font-size:12px}
 .hist .tm{font-family:var(--f-tag);font-variant-numeric:tabular-nums;color:var(--mute);font-size:12px}
 .hist .row.last{box-shadow:inset 3px 0 0 var(--live)}
-.set.hist .row.note{grid-template-columns:28px 52px minmax(0,1fr) auto;background:rgba(255,190,60,.08);border-top:1px solid rgba(255,190,60,.45);cursor:text}
-.hist .row.note .no{color:#ffbe3c;font-size:13px;text-align:center}
-.hist .row.note .nt{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:700;color:#ffd27a;letter-spacing:.02em}
+.set.hist .row.note{grid-template-columns:24px minmax(0,1fr) auto;background:rgba(255,190,60,.08);border-top:1px solid rgba(255,190,60,.45);cursor:text}
+.hist .row.note .no{color:#ffbe3c;font-size:12px;text-align:center}
+.hist .row.note .nt{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:700;font-size:13px;color:#ffd27a;letter-spacing:.02em}
 .hnote{display:flex;gap:6px;align-items:center;padding:8px 0 0}
 .hnote[hidden]{display:none}
 .hnote input{flex:1;min-width:0;background:var(--raise);border:1px solid #ffbe3c;border-radius:7px;padding:7px 10px;color:var(--ink);font-size:14px}
@@ -312,7 +317,7 @@ details.tool .inner{display:flex;flex-direction:column;gap:10px;margin-top:12px}
   <header class="bar">
     <div class="brand"><i></i>Effect&amp;Telop VJ-System</div>
     <span class="status" id="status">読み込み中…</span>
-    <span class="kbd" title="アプリのバージョン">V3.8</span>
+    <span class="kbd" title="アプリのバージョン">V3.9</span>
     <span class="spacer"></span>
     <span class="kbd">全画面中 <b>Space</b>表示/消去 <b>N</b>注意事項 <b>A</b>案内 <b>1</b><b>2</b>固定案内 <b>Esc</b>戻る</span>
     <button class="gear" id="setOpen" type="button" title="設定（表示・動画・案内・注意事項・曲データ）" aria-label="設定を開く" aria-haspopup="dialog">
@@ -765,15 +770,13 @@ details.tool .inner{display:flex;flex-direction:column;gap:10px;margin-top:12px}
     let lastSong = -1; history.forEach((h, i) => { if (!isNote(h)) lastSong = i; });
     let no = 0;
     box.innerHTML = history.map((h, i) => isNote(h)
-      ? `<div class="row note" data-i="${i}" title="ダブルクリックで書き直す">
+      ? `<div class="row note" data-i="${i}" title="${esc(fmtDate(h.t))}　ダブルクリックで書き直す">
         <span class="no">✎</span>
-        <span class="tm" title="${esc(fmtDate(h.t))}">${esc(fmtTime(h.t))}</span>
         <div class="nt">${esc(h.note)}</div>
         <div class="btns"><button class="btn icon sm" data-act="rm" title="このメモを消す" aria-label="このメモを消す">✕</button></div></div>`
       : `<div class="row${i === lastSong ? " last" : ""}" data-i="${i}">
         <span class="no">${String(++no).padStart(2, "0")}</span>
-        <span class="tm" title="${esc(fmtDate(h.t))}">${esc(fmtTime(h.t))}</span>
-        <div class="line" title="${esc(h.title)}　${esc(h.work || "")}"><span class="t">${esc(h.title)}</span><span class="m">${esc(h.work || "")}</span></div>
+        <div class="line" title="${esc(fmtDate(h.t))}　${esc(h.title)}　${esc(h.work || "")}"><span class="t">${esc(h.title)}</span><span class="m">${esc(h.work || "")}</span></div>
         <div class="btns"><button class="btn icon sm" data-act="rm" title="この記録を消す" aria-label="この記録を消す">✕</button></div></div>`).join("");
   }
   const isNote = h => h && typeof h.note === "string";
