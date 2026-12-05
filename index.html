@@ -164,6 +164,8 @@ body.output.idlecursor{cursor:none}
 .stage.lay-center .telop{left:8cqw;right:8cqw;bottom:auto;top:50%;transform:translateY(-50%);align-items:center;text-align:center;gap:1.8cqh}
 .stage.lay-center .telop .band{left:-8cqw;right:-8cqw;width:auto;top:-5cqh;bottom:-5cqh;background:rgba(6,7,12,.72);transform:scaleY(0);transform-origin:center}
 .stage.lay-center .telop .title{font-size:calc(7.4cqw * var(--ts,1) * var(--fit,1))}
+.telop.nowork .artist{font-size:calc(4.3cqw * var(--ws,1) * var(--fit,1))}   /* no work: the artist is drawn as large as the work would be */
+.stage.lay-center .telop.nowork .artist{font-size:calc(4.75cqw * var(--ws,1) * var(--fit,1))}
 .stage.lay-center .telop .work{font-size:calc(4.75cqw * var(--ws,1) * var(--fit,1))}
 .stage.lay-center .telop .artist::after{content:"";width:5cqw;height:.45cqw;background:linear-gradient(90deg,var(--flare),var(--sun))}
 
@@ -336,7 +338,7 @@ details.tool .inner{display:flex;flex-direction:column;gap:10px;margin-top:12px}
   <header class="bar">
     <div class="brand"><i></i>Effect&amp;Telop VJ-System</div>
     <span class="status" id="status">読み込み中…</span>
-    <span class="kbd" title="アプリのバージョン">V3.24</span>
+    <span class="kbd" title="アプリのバージョン">V3.25</span>
     <span class="spacer"></span>
     <span class="kbd">全画面中 <b>Space</b>表示/消去 <b>N</b>注意事項 <b>A</b>案内 <b>1</b><b>2</b>固定案内 <b>B</b>前に戻す <b>Esc</b>戻る</span>
     <button class="gear" id="setOpen" type="button" title="設定（表示・動画・案内・注意事項・曲データ）" aria-label="設定を開く" aria-haspopup="dialog">
@@ -865,6 +867,7 @@ details.tool .inner{display:flex;flex-direction:column;gap:10px;margin-top:12px}
   function fillTelop(s) {
     $("#tChip").textContent = [s.type, s.year].filter(Boolean).join(" ・ ") || "NOW PLAYING";
     $("#tWork").textContent = $("#tWork").dataset.full = s.work || "";
+    $("#telop").classList.toggle("nowork", !(s.work || "").trim());
     const tt = $("#tTitle");
     tt.classList.remove("caret");
     // Words are kept whole; Japanese may break between characters, except that an opening bracket stays with the
@@ -1031,7 +1034,9 @@ details.tool .inner{display:flex;flex-direction:column;gap:10px;margin-top:12px}
     // work / artist / intro lines are drawn about 13% larger than before V3.10: the floor and the two-line point are
     // lowered by the same amount, so a name only wraps where it wrapped before
     fitSplit(wk, tw - (term ? pseudoWidth(wk.closest(".meta")) : 0) - cur(wk), .53, .66);
-    fitText($("#tArtist"), tw - cur($("#tArtist")), .53);
+    // with no work the artist is drawn larger (as large as the work); it may still shrink to the same smallest size as before
+    const artMin = t.classList.contains("nowork") ? .53 * 3.3 / ($("#stage").classList.contains("lay-center") ? 4.75 : 4.3) : .53;
+    fitText($("#tArtist"), tw - cur($("#tArtist")), artMin);
     fitSplit($("#iWork"), W * .8, .53, .66); fitSplit($("#iTitle"), W * .8, TMIN, TSPLIT); fitSplit($("#iArtist"), W * .8, .53, .66);
   }
   // ---------- motion patterns (text only, using the whole screen) ----------
