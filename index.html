@@ -131,6 +131,9 @@ header.bar{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
 .outstat.ok{color:var(--live)}
 /* output window: only the stage, filling the window */
 body.output{overflow:hidden;cursor:default}
+/* text on the stage can never be selected: a double-click (full screen) or Ctrl+A would otherwise leave a grey highlight on the telop */
+body.output,body.output *,.stagebox,.stagebox *{-webkit-user-select:none;user-select:none}
+body.output ::selection,.stagebox ::selection{background:transparent;color:inherit}
 body.output .app,body.output .toast{display:none!important}
 body.output .stagebox.full .exitfs{display:none!important}
 body.output.idlecursor{cursor:none}
@@ -300,7 +303,7 @@ details.tool .inner{display:flex;flex-direction:column;gap:10px;margin-top:12px}
   <header class="bar">
     <div class="brand"><i></i>Effect&amp;Telop VJ-System</div>
     <span class="status" id="status">読み込み中…</span>
-    <span class="kbd" title="アプリのバージョン">V2.9</span>
+    <span class="kbd" title="アプリのバージョン">V3.0</span>
     <span class="spacer"></span>
     <span class="kbd">全画面中 <b>Space</b>表示/消去 <b>N</b>注意事項 <b>A</b>案内 <b>1</b><b>2</b>固定案内 <b>Esc</b>戻る</span>
     <button class="gear" id="setOpen" type="button" title="設定（表示・動画・案内・注意事項・曲データ）" aria-label="設定を開く" aria-haspopup="dialog">
@@ -2135,9 +2138,18 @@ details.tool .inner{display:flex;flex-direction:column;gap:10px;margin-top:12px}
     hint.className = "outhint";
     hint.innerHTML = "これは<b>出力ウィンドウ</b>です。プロジェクターの画面へ移動して、<b>ダブルクリック</b>（または <b>F</b> キー）で全画面にしてください。<br>操作は元の画面で行います。全画面の解除は Esc です。";
     document.body.appendChild(hint);
-    const goFull = () => { document.documentElement.requestFullscreen?.().catch(() => {}); };
+    const unselect = () => { try { window.getSelection()?.removeAllRanges(); } catch (e) {} };
+    const goFull = () => { unselect(); document.documentElement.requestFullscreen?.().catch(() => {}); };
     document.addEventListener("dblclick", goFull);
-    document.addEventListener("keydown", e => { if (e.key === "f" || e.key === "F") goFull(); }, true);
+    document.addEventListener("selectstart", e => e.preventDefault());
+    document.addEventListener("mousedown", e => { if (e.detail > 1) e.preventDefault(); });   // no word selection on double-click
+    document.addEventListener("keydown", e => {
+      if (e.key === "f" || e.key === "F") goFull();
+      if ((e.ctrlKey || e.metaKey) && (e.key === "a" || e.key === "A") && !e.altKey) { e.preventDefault(); unselect(); }   // no select-all
+      // the left-hand keypad also works while the output window has focus: pass Ctrl+Alt keys to the console
+      if (e.ctrlKey && e.altKey && !e.shiftKey && !e.metaKey && bc) { e.preventDefault(); bc.postMessage({ type: "padkey", code: e.code, repeat: e.repeat }); }
+    }, true);
+    setInterval(unselect, 2000);
     let ht = null;
     const showHint = ms => { clearTimeout(ht); hint.hidden = !!document.fullscreenElement; if (!hint.hidden) ht = setTimeout(() => hint.hidden = true, ms); };
     const syncHint = () => { sbox.classList.add("full"); showHint(10000); };
@@ -2146,6 +2158,7 @@ details.tool .inner{display:flex;flex-direction:column;gap:10px;margin-top:12px}
     let ct = null;
     const wake = () => { document.body.classList.remove("idlecursor"); clearTimeout(ct); ct = setTimeout(() => document.body.classList.add("idlecursor"), 2000); if (hint.hidden && !document.fullscreenElement) showHint(4000); };
     document.addEventListener("mousemove", wake); wake();
+    window.addEventListener("blur", unselect);
     try { navigator.wakeLock?.request("screen").catch(() => {}); } catch (e) {}
     const applySettings = o => { if (!o) return; SET_IDS.forEach(id => { if (o[id] != null) $("#" + id).value = o[id]; }); applyStage(); };
     const applyNotice = m => { if (m.on) { notice = { ...notice, ...m.data }; noticeShown ? renderNotice() : showNotice(); } else hideNotice(); };
@@ -2181,6 +2194,7 @@ details.tool .inner{display:flex;flex-direction:column;gap:10px;margin-top:12px}
     if (bc) bc.onmessage = ev => {
       const m = ev.data || {};
       if (m.type === "ping" || m.type === "hello") { lastPing = Date.now(); setOut(); }
+      if (m.type === "padkey") { const f = PAD[m.code]; if (f && (!m.repeat || /^Key[UD]$/.test(m.code))) f(); }
       if (m.type === "hello") tx("state", {
         s: stageSettings(),
         song: liveOnOutput ? lastLiveSong : null, pattern: curPattern, video: liveOnOutput ? curVideo : null,
