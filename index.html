@@ -194,6 +194,8 @@ body.output.idlecursor{cursor:none}
 .stage .telop.term .artist:not(.cur)::after{content:none}
 .stage .telop.term .meta::before{font-family:var(--sf),"Yu Gothic UI","Meiryo",sans-serif;font-size:calc(4.3cqw * var(--ws,1));margin-right:-.7cqw}
 .stage.lay-center .telop.term .meta::before{font-size:calc(4.75cqw * var(--ws,1))}
+/* no prompt on a line that has nothing in it (no work / no artist) */
+.stage .telop.term.nowork .meta::before,.stage .telop.term.noartist .artist::before{content:none;display:none}
 .fx .card{background:rgba(8,9,14,.84);border-left:.55cqw solid var(--sun);box-shadow:0 1cqw 3cqw rgba(0,0,0,.35);transform:scaleX(0)}
 /* announcement: red label */
 .announce .ap{background:#d71e2b;border-radius:.3cqw;box-shadow:0 .4cqw 1.6cqw rgba(0,0,0,.35);padding:1cqh 2.6cqw}
@@ -344,7 +346,7 @@ details.tool .inner{display:flex;flex-direction:column;gap:10px;margin-top:12px}
   <header class="bar">
     <div class="brand"><i></i>Effect&amp;Telop VJ-System</div>
     <span class="status" id="status">読み込み中…</span>
-    <span class="kbd" title="アプリのバージョン">V3.36</span>
+    <span class="kbd" title="アプリのバージョン">V3.37</span>
     <span class="spacer"></span>
     <span class="kbd">全画面中 <b>Space</b>表示/消去 <b>N</b>注意事項 <b>A</b>案内 <b>1</b><b>2</b>固定案内 <b>B</b>前に戻す <b>Esc</b>戻る</span>
     <button class="gear" id="setOpen" type="button" title="設定（表示・動画・案内・注意事項・曲データ）" aria-label="設定を開く" aria-haspopup="dialog">
@@ -874,6 +876,7 @@ details.tool .inner{display:flex;flex-direction:column;gap:10px;margin-top:12px}
     $("#tChip").textContent = [s.type, s.year].filter(Boolean).join(" ・ ") || "NOW PLAYING";
     $("#tWork").textContent = $("#tWork").dataset.full = s.work || "";
     $("#telop").classList.toggle("nowork", !(s.work || "").trim());
+    $("#telop").classList.toggle("noartist", !(s.artist || "").trim());
     const tt = $("#tTitle");
     tt.classList.remove("caret");
     // Words are kept whole; Japanese may break between characters, except that an opening bracket stays with the
