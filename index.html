@@ -342,7 +342,7 @@ details.tool .inner{display:flex;flex-direction:column;gap:10px;margin-top:12px}
   <header class="bar">
     <div class="brand"><i></i>Effect&amp;Telop VJ-System</div>
     <span class="status" id="status">読み込み中…</span>
-    <span class="kbd" title="アプリのバージョン">V3.27</span>
+    <span class="kbd" title="アプリのバージョン">V3.28</span>
     <span class="spacer"></span>
     <span class="kbd">全画面中 <b>Space</b>表示/消去 <b>N</b>注意事項 <b>A</b>案内 <b>1</b><b>2</b>固定案内 <b>B</b>前に戻す <b>Esc</b>戻る</span>
     <button class="gear" id="setOpen" type="button" title="設定（表示・動画・案内・注意事項・曲データ）" aria-label="設定を開く" aria-haspopup="dialog">
@@ -1574,7 +1574,7 @@ details.tool .inner{display:flex;flex-direction:column;gap:10px;margin-top:12px}
   // 10 times, and so on until it is taken off (a pattern with no wording is skipped). Console and output each run it.
   const TICK_REPEAT = 10;
   const tk = { on: false, cur: "p1", n: 0, anim: null, texts: { p1: "", p2: "" } };
-  function tickerStop() { tk.on = false; if (tk.anim) { tk.anim.onfinish = null; tk.anim.cancel(); tk.anim = null; } $("#announce").classList.remove("ticker"); }
+  function tickerStop() { tk.on = false; if (tk.anim) { tk.anim.onfinish = null; tk.anim.oncancel = null; tk.anim.cancel(); tk.anim = null; } $("#announce").classList.remove("ticker"); }
   function tickerStart(start, texts) {
     tickerStop();
     tk.texts = { p1: String(texts.p1 || "").trim(), p2: String(texts.p2 || "").trim() };
@@ -1589,7 +1589,9 @@ details.tool .inner{display:flex;flex-direction:column;gap:10px;margin-top:12px}
     const W = st.clientWidth, w = ap.offsetWidth;
     if (!W) { setTimeout(tickerPass, 300); return; }
     const dur = (W + w) / (W * .13) * 1000;   // about 13% of the screen width per second, whatever the screen size
-    tk.anim = ap.animate([{ transform: `translateX(${W}px)` }, { transform: `translateX(${-w}px)` }], { duration: dur, easing: "linear" });
+    // not one of the telop's tracked animations: showing / hiding a song (which stops those) must not stop the scroll
+    tk.anim = nativeAnimate.call(ap, [{ transform: `translateX(${W}px)` }, { transform: `translateX(${-w}px)` }], { duration: dur, easing: "linear" });
+    tk.anim.oncancel = () => { if (tk.on) setTimeout(tickerPass, 0); };   // stopped by anything else: carry on from the right
     tk.anim.onfinish = () => {
       if (!tk.on) return;
       if (++tk.n >= TICK_REPEAT) { const other = tk.cur === "p1" ? "p2" : "p1"; if (tk.texts[other]) tk.cur = other; tk.n = 0; if (!OUTPUT) labelPresets(); }
