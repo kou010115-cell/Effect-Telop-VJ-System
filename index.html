@@ -353,7 +353,7 @@ details.tool .inner{display:flex;flex-direction:column;gap:10px;margin-top:12px}
   <header class="bar">
     <div class="brand"><i></i>Effect&amp;Telop VJ-System</div>
     <span class="status" id="status">読み込み中…</span>
-    <span class="kbd" title="アプリのバージョン">V3.42</span>
+    <span class="kbd" title="アプリのバージョン">V3.43</span>
     <span class="spacer"></span>
     <span class="kbd">全画面中 <b>Space</b>表示/消去 <b>N</b>注意事項 <b>A</b>案内 <b>1</b><b>2</b>固定案内 <b>B</b>前に戻す <b>Esc</b>戻る</span>
     <button class="gear" id="setOpen" type="button" title="設定（表示・動画・案内・注意事項・曲データ）" aria-label="設定を開く" aria-haspopup="dialog">
@@ -1268,7 +1268,18 @@ details.tool .inner{display:flex;flex-direction:column;gap:10px;margin-top:12px}
         return out;
       },
       idle: (e, k) => [L(e.artist, [{ opacity: 1 }, { opacity: 1 - .25 * k }], { duration: 1800 })],
-      out: e => { e.title.classList.remove("caret"); return rows(e).map((el, i) => A(el, [SHOW, { opacity: 0, transform: "translateX(1em)" }], { duration: 320, delay: i * 50, easing: IN })); } },
+      // leaving: the work and artist slide away, then the title is deleted one letter at a time from the end (the caret
+      // stays and goes back with it), the same pace as it was typed
+      out: e => {
+        const n = e.chars.length, step = Math.min(95, 1300 / Math.max(1, n)), wait = 260;
+        e.title.classList.add("caret");
+        return [
+          A(e.meta, [SHOW, { opacity: 0, transform: "translateX(-1.2em)" }], { duration: 380, easing: IN }),
+          A(e.artist, [SHOW, { opacity: 0, transform: "translateX(-1.2em)" }], { duration: 380, delay: 60, easing: IN }),
+          tick(e.title, n * step, p => { const m = n - Math.ceil(p * n); e.chars.forEach((c, i) => c.style.display = i < m ? "" : "none"); },
+            { delay: wait, end: () => { e.chars.forEach(c => c.style.display = "none"); e.title.classList.remove("caret"); } }),
+          A(e.title, [{ opacity: 1 }, { opacity: 0 }], { duration: 160, delay: wait + n * step, easing: "linear" })];
+      } },
 
     { name: "キネティック",   // lines sweep through in 3D from different directions and lock into place
       in: e => {
