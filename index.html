@@ -172,7 +172,8 @@ body.output.idlecursor{cursor:none}
 /* animation: patterns are driven from script (Web Animations); these are the shared pieces */
 .telop .title .w,.telop .title .ch{display:inline-block;white-space:pre}
 .telop .title.measuring .ch{display:inline-block!important}
-.telop .title.caret::after{content:"";display:inline-block;width:.07em;height:.85em;margin-left:.08em;vertical-align:-.04em;background:var(--sun);animation:blink .55s steps(1) infinite}
+.telop .title.caret::after,.telop .work.tcaret::after{content:"";display:inline-block;width:.07em;height:.85em;margin-left:.08em;vertical-align:-.04em;background:var(--sun);animation:blink .55s steps(1) infinite}
+.stage .telop .artist.tcaret::after{content:"";display:inline-block;flex:none;width:.07em;height:.85em;margin-left:.08em;background:var(--sun);animation:blink .55s steps(1) infinite}
 @keyframes blink{50%{opacity:0}}
 .telop .band::after{content:"";position:absolute;inset:0;background:linear-gradient(100deg,transparent 35%,rgba(255,255,255,.13) 50%,transparent 65%);background-size:300% 100%;background-position:120% 0;opacity:0}
 .telop.live .band::after{opacity:1;animation:shine 5s .8s ease-in-out infinite}
@@ -353,7 +354,7 @@ details.tool .inner{display:flex;flex-direction:column;gap:10px;margin-top:12px}
   <header class="bar">
     <div class="brand"><i></i>Effect&amp;Telop VJ-System</div>
     <span class="status" id="status">読み込み中…</span>
-    <span class="kbd" title="アプリのバージョン">V3.43</span>
+    <span class="kbd" title="アプリのバージョン">V3.44</span>
     <span class="spacer"></span>
     <span class="kbd">全画面中 <b>Space</b>表示/消去 <b>N</b>注意事項 <b>A</b>案内 <b>1</b><b>2</b>固定案内 <b>B</b>前に戻す <b>Esc</b>戻る</span>
     <button class="gear" id="setOpen" type="button" title="設定（表示・動画・案内・注意事項・曲データ）" aria-label="設定を開く" aria-haspopup="dialog">
@@ -1163,6 +1164,12 @@ details.tool .inner{display:flex;flex-direction:column;gap:10px;margin-top:12px}
     return tick(el, dur, p => { const n = Math.ceil(p * full.length); setLines(el, full.slice(0, n).join("") || "​"); },
       { delay, start: () => cls && el.classList.add(cls), end: () => { setLines(el, full.join("")); if (cls && !keep) el.classList.remove(cls); } });
   }
+  // delete a plain line one character at a time from the end
+  function untypeText(el, dur, delay, cls) {
+    const full = [...(el.dataset.full ?? el.textContent)];
+    return tick(el, dur, p => { const n = full.length - Math.ceil(p * full.length); setLines(el, full.slice(0, n).join("") || "\u200b"); },
+      { delay, start: () => cls && el.classList.add(cls), end: () => { setLines(el, "\u200b"); if (cls) el.classList.remove(cls); } });
+  }
   // type the title (its characters are spans)
   function typeChars(e, dur, delay, cls, keep) {
     const n = e.chars.length;
@@ -1257,28 +1264,37 @@ details.tool .inner{display:flex;flex-direction:column;gap:10px;margin-top:12px}
         ...e.chars.map(c => { const g = geo(e, c); return A(c, [SHOW, { opacity: 0, transform: `translate(${rnd(.05, .95) * g.W - g.x}px,${rnd(.05, .95) * g.H - g.y}px) rotate(${rnd(-300, 300)}deg) scale(2)` }], { duration: 600, delay: rnd(0, 120), easing: IN }); }),
         A(e.meta, [SHOW, { opacity: 0 }], { duration: 300, easing: IN }), A(e.artist, [SHOW, { opacity: 0 }], { duration: 300, easing: IN })] },
 
-    { name: "タイプライター",   // an orange caret blinks, the title is typed, then the other lines slide in
+    { name: "タイプライター",   // an orange caret types the work, the title and the artist one letter at a time, top to bottom;
+      // leaving, it deletes them one letter at a time in the reverse order
       in: e => {
-        const n = e.chars.length, step = Math.min(95, 1300 / Math.max(1, n)), wait = 500;
-        e.title.classList.add("caret"); fitAll();
-        const out = [vis(e.title), typeChars(e, n * step, wait)];
-        const t1 = wait + n * step;
-        out.push(A(e.meta, [{ opacity: 0, transform: "translateX(-1.2em)" }, SHOW], { duration: 600, delay: t1 + 120 }));
-        out.push(A(e.artist, [{ opacity: 0, transform: "translateX(-1.2em)" }, SHOW], { duration: 600, delay: t1 + 280 }));
+        const n = e.chars.length, W = [...(e.work.dataset.full ?? "")].length, Ar = [...(e.artist.dataset.full ?? "")].length;
+        const step = Math.min(90, 2600 / Math.max(1, n + W + Ar)), wait = 450, gap = 160;
+        e.title.dataset.tw = "in";
+        const t0 = wait, t1 = t0 + (W ? W * step + gap : 0), t2 = t1 + n * step + gap;
+        const out = [];
+        if (W) out.push(A(e.meta, [{ opacity: 0 }, { opacity: 1 }], { duration: 1, delay: t0, easing: "linear" }), typeText(e.work, W * step, t0, "tcaret"));
+        out.push(vis(e.title), typeChars(e, n * step, t1, "caret", !Ar));
+        if (Ar) out.push(A(e.artist, [{ opacity: 0 }, { opacity: 1 }], { duration: 1, delay: t2, easing: "linear" }), typeText(e.artist, Ar * step, t2, "tcaret"),
+          tick(e.title, 1, () => {}, { delay: t2 + Ar * step, end: () => { if (e.title.dataset.tw === "in") e.title.classList.add("caret"); } }));   // the caret goes back to the title
+        if (!W) e.title.classList.add("caret");
+        fitAll();
         return out;
       },
       idle: (e, k) => [L(e.artist, [{ opacity: 1 }, { opacity: 1 - .25 * k }], { duration: 1800 })],
-      // leaving: the work and artist slide away, then the title is deleted one letter at a time from the end (the caret
-      // stays and goes back with it), the same pace as it was typed
       out: e => {
-        const n = e.chars.length, step = Math.min(95, 1300 / Math.max(1, n)), wait = 260;
-        e.title.classList.add("caret");
-        return [
-          A(e.meta, [SHOW, { opacity: 0, transform: "translateX(-1.2em)" }], { duration: 380, easing: IN }),
-          A(e.artist, [SHOW, { opacity: 0, transform: "translateX(-1.2em)" }], { duration: 380, delay: 60, easing: IN }),
-          tick(e.title, n * step, p => { const m = n - Math.ceil(p * n); e.chars.forEach((c, i) => c.style.display = i < m ? "" : "none"); },
-            { delay: wait, end: () => { e.chars.forEach(c => c.style.display = "none"); e.title.classList.remove("caret"); } }),
-          A(e.title, [{ opacity: 1 }, { opacity: 0 }], { duration: 160, delay: wait + n * step, easing: "linear" })];
+        const n = e.chars.length, W = [...(e.work.dataset.full ?? "")].length, Ar = [...(e.artist.dataset.full ?? "")].length;
+        const step = Math.min(90, 2600 / Math.max(1, n + W + Ar)), gap = 120;
+        const t0 = 200, t1 = t0 + (Ar ? Ar * step + gap : 0), t2 = t1 + n * step + gap;
+        e.title.dataset.tw = "out";
+        const out = [];
+        e.title.classList.remove("caret");
+        if (Ar) out.push(untypeText(e.artist, Ar * step, t0, "tcaret"));
+        out.push(tick(e.title, n * step, p => { const m = n - Math.ceil(p * n); e.chars.forEach((c, i) => c.style.display = i < m ? "" : "none"); },
+          { delay: t1, start: () => e.title.classList.add("caret"), end: () => { e.chars.forEach(c => c.style.display = "none"); e.title.classList.remove("caret"); } }));
+        if (W) out.push(untypeText(e.work, W * step, t2, "tcaret"));
+        const tEnd = (W ? t2 + W * step : t1 + n * step);
+        rows(e).forEach(el => out.push(A(el, [{ opacity: 1 }, { opacity: 0 }], { duration: 160, delay: tEnd, easing: "linear" })));
+        return out;
       } },
 
     { name: "キネティック",   // lines sweep through in 3D from different directions and lock into place
@@ -1557,7 +1573,7 @@ details.tool .inner{display:flex;flex-direction:column;gap:10px;margin-top:12px}
   }
   function resetDeco() {
     $("#telop").classList.remove("term");
-    $("#tTitle").classList.remove("caret", "ucur"); $("#tWork").classList.remove("cur"); $("#tArtist").classList.remove("cur");
+    $("#tTitle").classList.remove("caret", "ucur"); $("#tWork").classList.remove("cur", "tcaret"); $("#tArtist").classList.remove("cur", "tcaret");
     $("#tTitle").querySelectorAll(".ch").forEach(c => { c.style.display = ""; c.style.color = ""; });
   }
   const runOut = () => { endTicks(); return pattern(curPattern).out(els()); };
