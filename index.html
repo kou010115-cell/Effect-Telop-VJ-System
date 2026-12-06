@@ -172,6 +172,7 @@ body.output.idlecursor{cursor:none}
 /* animation: patterns are driven from script (Web Animations); these are the shared pieces */
 .telop .title .w,.telop .title .ch{display:inline-block;white-space:pre}
 .telop .title.measuring .ch{display:inline-block!important}
+.telop .work .wch{display:inline-block;white-space:pre}
 .telop .title.caret::after,.telop .work.tcaret::after{content:"";display:inline-block;width:.07em;height:.85em;margin-left:.08em;vertical-align:-.04em;background:var(--sun);animation:blink .55s steps(1) infinite}
 .stage .telop .artist.tcaret::after{content:"";display:inline-block;flex:none;width:.07em;height:.85em;margin-left:.08em;background:var(--sun);animation:blink .55s steps(1) infinite}
 @keyframes blink{50%{opacity:0}}
@@ -354,7 +355,7 @@ details.tool .inner{display:flex;flex-direction:column;gap:10px;margin-top:12px}
   <header class="bar">
     <div class="brand"><i></i>Effect&amp;Telop VJ-System</div>
     <span class="status" id="status">読み込み中…</span>
-    <span class="kbd" title="アプリのバージョン">V3.44</span>
+    <span class="kbd" title="アプリのバージョン">V3.45</span>
     <span class="spacer"></span>
     <span class="kbd">全画面中 <b>Space</b>表示/消去 <b>N</b>注意事項 <b>A</b>案内 <b>1</b><b>2</b>固定案内 <b>B</b>前に戻す <b>Esc</b>戻る</span>
     <button class="gear" id="setOpen" type="button" title="設定（表示・動画・案内・注意事項・曲データ）" aria-label="設定を開く" aria-haspopup="dialog">
@@ -987,7 +988,7 @@ details.tool .inner{display:flex;flex-direction:column;gap:10px;margin-top:12px}
   function fitSplit(el, avail, min, splitAt = .75) {
     if (!el) return;
     const text = el.dataset.full ?? el.textContent;
-    const settled = el.textContent === text;   // not in the middle of a typing / scramble motion
+    const settled = el.textContent === text && !el.querySelector(".wch");   // not in the middle of a typing / scramble / letter motion
     delete el.dataset.br;
     if (settled) setLines(el, text);
     el.style.setProperty("--fit", "1");
@@ -1164,6 +1165,19 @@ details.tool .inner{display:flex;flex-direction:column;gap:10px;margin-top:12px}
     return tick(el, dur, p => { const n = Math.ceil(p * full.length); setLines(el, full.slice(0, n).join("") || "​"); },
       { delay, start: () => cls && el.classList.add(cls), end: () => { setLines(el, full.join("")); if (cls && !keep) el.classList.remove(cls); } });
   }
+  // a plain line (the work) as one span per letter, keeping its line break, so letters can move on their own;
+  // resetDeco puts the plain text back
+  function splitChars(el) {
+    const full = el.dataset.full ?? el.textContent;
+    if (!full.trim()) return [];
+    const at = +(el.dataset.br || -1), ch = [...full];
+    el.textContent = "";
+    ch.forEach((c, i) => {
+      if (i === at && at > 0) el.append(Object.assign(document.createElement("br"), { className: "lb" }));
+      const sp = document.createElement("span"); sp.className = "wch"; sp.textContent = c; el.append(sp);
+    });
+    return [...el.querySelectorAll(".wch")];
+  }
   // delete a plain line one character at a time from the end
   function untypeText(el, dur, delay, cls) {
     const full = [...(el.dataset.full ?? el.textContent)];
@@ -1318,23 +1332,28 @@ details.tool .inner{display:flex;flex-direction:column;gap:10px;margin-top:12px}
           A(e.artist, [{ opacity: 1, transform: "rotateX(0deg)", transformOrigin: "center bottom" }, { opacity: 0, transform: "rotateX(85deg)", transformOrigin: "center bottom" }], { duration: 350, easing: IN })];
       } },
 
-    { name: "ウェーブ",   // letters drop in one after another and bounce like a wave
+    { name: "ウェーブ",   // letters drop in one after another and bounce like a wave (the work line too, then the title)
       in: e => {
-        const out = [vis(e.title)];
-        e.chars.forEach((c, i) => out.push(c.animate([
+        const drop = (c, i, d) => c.animate([
           { opacity: 0, transform: "translateY(-1.4em) scale(1,1.2)", easing: "cubic-bezier(.55,0,1,.45)" },
           { opacity: 1, transform: "translateY(0em) scale(1.12,.8)", offset: .5, easing: "cubic-bezier(0,.55,.45,1)" },
           { opacity: 1, transform: "translateY(-.28em) scale(1,1)", offset: .75, easing: "cubic-bezier(.55,0,1,.45)" },
-          { opacity: 1, transform: "translateY(0em) scale(1,1)" }], { duration: 800, delay: i * 55, fill: "both" })));
-        const d = 350 + e.chars.length * 40;
-        out.push(A(e.meta, [{ opacity: 0, transform: "translateY(-.8em)" }, SHOW], { duration: 650, delay: d, easing: SPRING }));
+          { opacity: 1, transform: "translateY(0em) scale(1,1)" }], { duration: 800, delay: d + i * 55, fill: "both" });
+        const wc = splitChars(e.work), out = [vis(e.title)];
+        if (wc.length) { out.push(vis(e.meta)); wc.forEach((c, i) => out.push(drop(c, i, 0))); }
+        const t0 = wc.length ? 250 + wc.length * 40 : 0;
+        e.chars.forEach((c, i) => out.push(drop(c, i, t0)));
+        const d = t0 + 350 + e.chars.length * 40;
+        if (!wc.length) out.push(A(e.meta, [{ opacity: 0, transform: "translateY(-.8em)" }, SHOW], { duration: 650, delay: d, easing: SPRING }));
         out.push(A(e.artist, [{ opacity: 0, transform: "translateY(-.8em)" }, SHOW], { duration: 650, delay: d + 140, easing: SPRING }));
         return out;
       },
-      idle: (e, k) => e.chars.map((c, i) => L(c, [{ transform: "translateY(0em)" }, { transform: `translateY(${-.15 * k}em)` }], { duration: 650, delay: i * 90 })),
+      idle: (e, k) => [...e.chars.map((c, i) => L(c, [{ transform: "translateY(0em)" }, { transform: `translateY(${-.15 * k}em)` }], { duration: 650, delay: i * 90 })),
+        ...[...e.work.querySelectorAll(".wch")].map((c, i) => L(c, [{ transform: "translateY(0em)" }, { transform: `translateY(${-.12 * k}em)` }], { duration: 650, delay: 300 + i * 90 }))],
       out: e => [
-        ...e.chars.map((c, i) => A(c, [SHOW, { opacity: 0, transform: "translateY(.9em)" }], { duration: 300, delay: i * 18, easing: IN })),
-        A(e.meta, [SHOW, { opacity: 0, transform: "translateY(.6em)" }], { duration: 300, easing: IN }),
+        ...[...e.work.querySelectorAll(".wch")].map((c, i) => A(c, [SHOW, { opacity: 0, transform: "translateY(.9em)" }], { duration: 300, delay: i * 18, easing: IN })),
+        ...e.chars.map((c, i) => A(c, [SHOW, { opacity: 0, transform: "translateY(.9em)" }], { duration: 300, delay: 80 + i * 18, easing: IN })),
+        ...(e.work.querySelector(".wch") ? [] : [A(e.meta, [SHOW, { opacity: 0, transform: "translateY(.6em)" }], { duration: 300, easing: IN })]),
         A(e.artist, [SHOW, { opacity: 0, transform: "translateY(.6em)" }], { duration: 300, easing: IN })] },
 
     { name: "ターミナル",   // each line is typed after an orange prompt, like commands on a terminal
@@ -1575,6 +1594,7 @@ details.tool .inner{display:flex;flex-direction:column;gap:10px;margin-top:12px}
     $("#telop").classList.remove("term");
     $("#tTitle").classList.remove("caret", "ucur"); $("#tWork").classList.remove("cur", "tcaret"); $("#tArtist").classList.remove("cur", "tcaret");
     $("#tTitle").querySelectorAll(".ch").forEach(c => { c.style.display = ""; c.style.color = ""; });
+    const wk = $("#tWork"); if (wk.querySelector(".wch")) setLines(wk, wk.dataset.full ?? wk.textContent);
   }
   const runOut = () => { endTicks(); return pattern(curPattern).out(els()); };
   const done = anims => Promise.all(anims.map(a => a.finished)).catch(() => {});
