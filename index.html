@@ -239,6 +239,13 @@ body.output.idlecursor{cursor:none}
 .settabs button.on{background:var(--sun);border-color:var(--sun);color:#1a1004}
 .setbody{flex:1;overflow:auto;padding:16px 18px;display:block}
 .setpage{display:flex;flex-direction:column;gap:14px}.setpage[hidden]{display:none}
+.keycard{display:flex;flex-direction:column;gap:6px}
+.keyh{margin:12px 0 2px;font-size:14px;color:var(--ink);display:flex;align-items:baseline;gap:10px;flex-wrap:wrap}.keyh:first-child{margin-top:0}
+.keyh small{font-size:12px;font-weight:400;color:var(--mute)}
+table.keys{width:100%;border-collapse:collapse;font-size:13px}
+table.keys td{padding:6px 8px;border-top:1px solid var(--line);vertical-align:top;color:var(--ink)}
+table.keys td:first-child{width:230px;white-space:nowrap}
+table.keys kbd{font-family:inherit;font-size:12px;font-weight:700;padding:2px 8px;border:1px solid var(--line);border-bottom-width:2px;border-radius:6px;background:var(--raise);color:var(--ink)}
 .setpage #setToggle{display:none}
 .vbg{position:absolute;inset:0;z-index:0;pointer-events:none;background:#000;display:none}
 .stage.bg-video{background:#000}.stage.bg-video .vbg{display:block}
@@ -346,7 +353,7 @@ details.tool .inner{display:flex;flex-direction:column;gap:10px;margin-top:12px}
   <header class="bar">
     <div class="brand"><i></i>Effect&amp;Telop VJ-System</div>
     <span class="status" id="status">読み込み中…</span>
-    <span class="kbd" title="アプリのバージョン">V3.38</span>
+    <span class="kbd" title="アプリのバージョン">V3.39</span>
     <span class="spacer"></span>
     <span class="kbd">全画面中 <b>Space</b>表示/消去 <b>N</b>注意事項 <b>A</b>案内 <b>1</b><b>2</b>固定案内 <b>B</b>前に戻す <b>Esc</b>戻る</span>
     <button class="gear" id="setOpen" type="button" title="設定（表示・動画・案内・注意事項・曲データ）" aria-label="設定を開く" aria-haspopup="dialog">
@@ -366,6 +373,7 @@ details.tool .inner{display:flex;flex-direction:column;gap:10px;margin-top:12px}
           <button type="button" role="tab" data-tab="ann">案内・アナウンス</button>
           <button type="button" role="tab" data-tab="notice">注意事項</button>
           <button type="button" role="tab" data-tab="data">曲データ</button>
+          <button type="button" role="tab" data-tab="keys">ショートカット</button>
         </nav>
         <button class="btn sm" id="setClose" type="button" title="閉じる（Esc）">✕ 閉じる</button>
       </div>
@@ -374,6 +382,20 @@ details.tool .inner{display:flex;flex-direction:column;gap:10px;margin-top:12px}
         <div class="setpage" data-page="ann" hidden></div>
         <div class="setpage" data-page="notice" hidden></div>
         <div class="setpage" data-page="data" hidden></div>
+        <div class="setpage" data-page="keys" hidden>
+          <section class="card keycard" id="keysCard">
+            <h2 class="keyh">左手デバイス（Ctrl+Alt＋キー）<small>文字を入力している途中でも使えます</small></h2>
+            <table class="keys"><tr><td><kbd>Ctrl+Alt+S</kbd></td><td>次の曲をステージに表示</td></tr><tr><td><kbd>Ctrl+Alt+H</kbd></td><td>消す（注意事項が出ていればそれも消す）</td></tr><tr><td><kbd>Ctrl+Alt+B</kbd></td><td>前に戻す（ひとつ前のテロップをもう一度出す）</td></tr><tr><td><kbd>Ctrl+Alt+T</kbd></td><td>動きを試す（プレビューだけで再生）</td></tr><tr><td><kbd>Ctrl+Alt+R</kbd></td><td>動画と動きを選び直す</td></tr><tr><td><kbd>Ctrl+Alt+1</kbd></td><td>固定案内1 の表示／消去</td></tr><tr><td><kbd>Ctrl+Alt+2</kbd></td><td>固定案内2 の表示／消去</td></tr><tr><td><kbd>Ctrl+Alt+N</kbd></td><td>注意事項の表示／消去</td></tr><tr><td><kbd>Ctrl+Alt+A</kbd></td><td>案内の自動表示のオン／オフ</td></tr><tr><td><kbd>Ctrl+Alt+M</kbd></td><td>表示モードの切り替え（テロップ＋動画 → テロップのみ → 動画のみ）</td></tr><tr><td><kbd>Ctrl+Alt+U</kbd></td><td>曲の一覧で1つ上を選ぶ</td></tr><tr><td><kbd>Ctrl+Alt+D</kbd></td><td>曲の一覧で1つ下を選ぶ</td></tr><tr><td><kbd>Ctrl+Alt+F</kbd></td><td>検索欄へ移動（文字を入れられる状態にする）</td></tr></table>
+            <h2 class="keyh">キーボード<small>文字を入力していないとき（全画面の本番表示中も使えます）</small></h2>
+            <table class="keys"><tr><td><kbd>Space</kbd></td><td>テロップの表示／消去（注意事項が出ていれば注意事項を消す）</td></tr><tr><td><kbd>B</kbd></td><td>前に戻す</td></tr><tr><td><kbd>A</kbd></td><td>自由入力の案内の表示／消去</td></tr><tr><td><kbd>1</kbd></td><td>固定案内1 の表示／消去</td></tr><tr><td><kbd>2</kbd></td><td>固定案内2 の表示／消去</td></tr><tr><td><kbd>N</kbd></td><td>注意事項の表示／消去</td></tr><tr><td><kbd>F</kbd></td><td>ステージを全画面で本番表示</td></tr><tr><td><kbd>Esc</kbd></td><td>全画面の本番表示から戻る・設定を閉じる</td></tr></table>
+            <h2 class="keyh">入力欄の中</h2>
+            <table class="keys"><tr><td><kbd>検索欄で Enter</kbd></td><td>いちばん上の曲を選んでステージに表示</td></tr><tr><td><kbd>手入力欄で Enter</kbd></td><td>次の入力欄へ移動（ステージには出ません）</td></tr><tr><td><kbd>案内の自由入力欄で Enter</kbd></td><td>その案内を表示</td></tr><tr><td><kbd>メモの入力欄で Enter／Esc</kbd></td><td>書き込む／やめる</td></tr></table>
+            <h2 class="keyh">出力ウィンドウ</h2>
+            <table class="keys"><tr><td><kbd>ダブルクリック または F</kbd></td><td>出力ウィンドウを全画面にする</td></tr><tr><td><kbd>Esc</kbd></td><td>全画面をやめる</td></tr><tr><td><kbd>Ctrl+Alt+（上の左手デバイス用のキー）</kbd></td><td>出力ウィンドウを選んでいても、操作画面に届きます</td></tr></table>
+            <h2 class="keyh">マウス</h2>
+            <table class="keys"><tr><td><kbd>履歴の行を右クリック</kbd></td><td>その行のすぐ下にメモを入れる</td></tr><tr><td><kbd>履歴のメモをダブルクリック</kbd></td><td>メモを書き直す</td></tr><tr><td><kbd>履歴のメモをドラッグ</kbd></td><td>メモの場所を動かす</td></tr></table>
+          </section>
+        </div>
       </div>
     </aside>
   </div>
@@ -2266,7 +2288,7 @@ details.tool .inner{display:flex;flex-direction:column;gap:10px;margin-top:12px}
   $("#exitFs").addEventListener("click", exitFull);
   document.addEventListener("fullscreenchange", () => { if (!document.fullscreenElement) sbox.classList.remove("full"); });
   // ---------- settings screen (gear button, top right) ----------
-  const SETPAGES = { disp: ["#setCard"], ann: ["#announceCard"], notice: ["#noticeCard"], data: ["#ioCard", "#batchCard"] };
+  const SETPAGES = { disp: ["#setCard"], ann: ["#announceCard"], notice: ["#noticeCard"], data: ["#ioCard", "#batchCard"], keys: [] };
   if (!OUTPUT) {
     $("#ioBox").closest("section").id = "ioCard";
     Object.entries(SETPAGES).forEach(([k, ids]) => ids.forEach(id => { const el = $(id); if (el) $(`.setpage[data-page="${k}"]`).appendChild(el); }));
