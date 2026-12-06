@@ -362,7 +362,7 @@ details.tool .inner{display:flex;flex-direction:column;gap:10px;margin-top:12px}
   <header class="bar">
     <div class="brand"><i></i>Effect&amp;Telop VJ-System</div>
     <span class="status" id="status">読み込み中…</span>
-    <span class="kbd" title="アプリのバージョン">V3.48</span>
+    <span class="kbd" title="アプリのバージョン">V3.49</span>
     <span class="spacer"></span>
     <span class="kbd">全画面中 <b>Space</b>表示/消去 <b>N</b>注意事項 <b>A</b>案内 <b>1</b><b>2</b>固定案内 <b>B</b>前に戻す <b>Esc</b>戻る</span>
     <button class="gear" id="setOpen" type="button" title="設定（表示・動画・案内・注意事項・曲データ）" aria-label="設定を開く" aria-haspopup="dialog">
@@ -398,7 +398,7 @@ details.tool .inner{display:flex;flex-direction:column;gap:10px;margin-top:12px}
             <h2 class="keyh">キーボード<small>文字を入力していないとき（全画面の本番表示中も使えます）</small></h2>
             <table class="keys"><tr><td><kbd>Space</kbd></td><td>テロップの表示／消去（注意事項が出ていれば注意事項を消す）</td></tr><tr><td><kbd>B</kbd></td><td>前に戻す</td></tr><tr><td><kbd>A</kbd></td><td>自由入力の案内の表示／消去</td></tr><tr><td><kbd>1</kbd></td><td>固定案内1 の表示／消去</td></tr><tr><td><kbd>2</kbd></td><td>固定案内2 の表示／消去</td></tr><tr><td><kbd>N</kbd></td><td>注意事項の表示／消去</td></tr><tr><td><kbd>F</kbd></td><td>ステージを全画面で本番表示</td></tr><tr><td><kbd>Esc</kbd></td><td>全画面の本番表示から戻る・設定を閉じる</td></tr></table>
             <h2 class="keyh">入力欄の中</h2>
-            <table class="keys"><tr><td><kbd>検索欄で Enter</kbd></td><td>いちばん上の曲を選んでステージに表示</td></tr><tr><td><kbd>手入力欄で Enter</kbd></td><td>次の入力欄へ移動（ステージには出ません）</td></tr><tr><td><kbd>案内の自由入力欄で Enter</kbd></td><td>その案内を表示</td></tr><tr><td><kbd>メモの入力欄で Enter／Esc</kbd></td><td>書き込む／やめる</td></tr></table>
+            <table class="keys"><tr><td><kbd>検索欄で Enter</kbd></td><td>いちばん上の曲を次の曲に選ぶ（ステージには出ません）</td></tr><tr><td><kbd>手入力欄で Enter</kbd></td><td>次の入力欄へ移動（ステージには出ません）</td></tr><tr><td><kbd>案内の自由入力欄で Enter</kbd></td><td>その案内を表示</td></tr><tr><td><kbd>メモの入力欄で Enter／Esc</kbd></td><td>書き込む／やめる</td></tr></table>
             <h2 class="keyh">出力ウィンドウ</h2>
             <table class="keys"><tr><td><kbd>ダブルクリック または F</kbd></td><td>出力ウィンドウを全画面にする</td></tr><tr><td><kbd>Esc</kbd></td><td>全画面をやめる</td></tr><tr><td><kbd>Ctrl+Alt+（上の左手デバイス用のキー）</kbd></td><td>出力ウィンドウを選んでいても、操作画面に届きます</td></tr></table>
             <h2 class="keyh">マウス</h2>
@@ -2163,14 +2163,22 @@ details.tool .inner{display:flex;flex-direction:column;gap:10px;margin-top:12px}
     if (row) row.scrollIntoView({ block: "center" });
   }
   $("#q").addEventListener("input", render);
-  $("#q").addEventListener("keydown", e => { if (e.key === "Enter") { const f = filtered()[0]; if (f) select(f.id, true); } });
+  // nothing in the song database panel puts a song on air (only the stage's 表示 / Space / Ctrl+Alt+S do):
+  // Enter in the search box and a double-click on a row only choose the song as the next one
+  $("#q").addEventListener("keydown", e => {
+    if (e.key !== "Enter" || e.isComposing || e.keyCode === 229) return;
+    e.preventDefault();
+    const f = filtered()[0]; if (!f) return;
+    select(f.id, false);
+    document.querySelector(`#list .row[data-id="${CSS.escape(String(f.id))}"]`)?.scrollIntoView({ block: "nearest" });
+  });
   $("#list").addEventListener("click", e => {
     const row = e.target.closest(".row"); if (!row) return;
     const id = row.dataset.id, act = e.target.closest("[data-act]")?.dataset.act;
     if (act === "edit") { openEdit(id); return; }
     select(id, false);
   });
-  $("#list").addEventListener("dblclick", e => { const row = e.target.closest(".row"); if (row && !e.target.closest("[data-act]")) select(row.dataset.id, true); });
+  $("#list").addEventListener("dblclick", e => { const row = e.target.closest(".row"); if (row && !e.target.closest("[data-act]")) select(row.dataset.id, false); });
   $("#hist").addEventListener("click", e => {
     if (!e.target.closest("[data-act=rm]")) return;
     const i = +e.target.closest(".row").dataset.i;
