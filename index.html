@@ -362,7 +362,7 @@ details.tool .inner{display:flex;flex-direction:column;gap:10px;margin-top:12px}
   <header class="bar">
     <div class="brand"><i></i>Effect&amp;Telop VJ-System</div>
     <span class="status" id="status">読み込み中…</span>
-    <span class="kbd" title="アプリのバージョン">V3.47</span>
+    <span class="kbd" title="アプリのバージョン">V3.48</span>
     <span class="spacer"></span>
     <span class="kbd">全画面中 <b>Space</b>表示/消去 <b>N</b>注意事項 <b>A</b>案内 <b>1</b><b>2</b>固定案内 <b>B</b>前に戻す <b>Esc</b>戻る</span>
     <button class="gear" id="setOpen" type="button" title="設定（表示・動画・案内・注意事項・曲データ）" aria-label="設定を開く" aria-haspopup="dialog">
@@ -1545,13 +1545,16 @@ details.tool .inner{display:flex;flex-direction:column;gap:10px;margin-top:12px}
         const GAP = 2400 / Math.max(.5, k), SPIN = 550, cycle = cs.length * GAP, f = SPIN / cycle;
         return cs.map((c, i) => {
           const a = order.indexOf(i) * GAP / cycle, dir = i % 2 ? -1 : 1;
-          return c.animate([
+          const an = c.animate([
             { transform: "rotate(0deg) scale(1)", offset: 0 },
             { transform: "rotate(0deg) scale(1)", offset: a, easing: "cubic-bezier(.3,0,.6,1)" },
             { transform: `rotate(${dir * 180}deg) scale(1.18)`, offset: a + f / 2, easing: "cubic-bezier(.2,.6,.3,1)" },
             { transform: `rotate(${dir * 360}deg) scale(1)`, offset: a + f },
             { transform: `rotate(${dir * 360}deg) scale(1)`, offset: 1 }],
             { duration: cycle, delay: 1800, iterations: Infinity, easing: "linear" });
+          // milliseconds left of this letter's turn if it is turning right now (0 otherwise)
+          an.busyFor = () => { const t = (an.currentTime || 0) - 1800; if (t < 0) return 0; const ph = (t % cycle) / cycle; return ph >= a && ph < a + f ? (a + f - ph) * cycle : 0; };
+          return an;
         });
       },
       out: e => [
@@ -1596,8 +1599,12 @@ details.tool .inner{display:flex;flex-direction:column;gap:10px;margin-top:12px}
     idleAnims = pattern(curPattern).idle(els(), k);
   }
 
+  const idleBusy = () => Math.max(0, ...idleAnims.map(a => { try { return a.busyFor ? a.busyFor() : 0; } catch (e) { return 0; } }));
   function replay(token) {
     if (token !== playToken || !shown) return;
+    // a letter in the middle of its turn (ピンホイール) finishes it first: the exit waits until it is done
+    const busy = idleBusy();
+    if (busy > 0) { loopTimer = setTimeout(() => replay(token), busy + 250); return; }
     stopIdle();
     done(runOut()).then(() => {
       if (token !== playToken || !shown) return;
@@ -2054,7 +2061,9 @@ details.tool .inner{display:flex;flex-direction:column;gap:10px;margin-top:12px}
         });
       });
       const sec = opts.test ? 7 : (OUTPUT ? 0 : +$("#s-auto").value);
-      if (sec > 0) hideTimer = setTimeout(hide, sec * 1000 + introMs);
+      // auto hide (setting 自動で消す); a letter in the middle of its turn finishes it first
+      const autoHide = () => { const busy = idleBusy(); if (busy > 0) { hideTimer = setTimeout(autoHide, busy + 250); return; } hide(); };
+      if (sec > 0) hideTimer = setTimeout(autoHide, sec * 1000 + introMs);
     };
     if (shown) {
       stopIdle();
