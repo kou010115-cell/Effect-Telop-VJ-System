@@ -353,7 +353,7 @@ details.tool .inner{display:flex;flex-direction:column;gap:10px;margin-top:12px}
   <header class="bar">
     <div class="brand"><i></i>Effect&amp;Telop VJ-System</div>
     <span class="status" id="status">読み込み中…</span>
-    <span class="kbd" title="アプリのバージョン">V3.40</span>
+    <span class="kbd" title="アプリのバージョン">V3.41</span>
     <span class="spacer"></span>
     <span class="kbd">全画面中 <b>Space</b>表示/消去 <b>N</b>注意事項 <b>A</b>案内 <b>1</b><b>2</b>固定案内 <b>B</b>前に戻す <b>Esc</b>戻る</span>
     <button class="gear" id="setOpen" type="button" title="設定（表示・動画・案内・注意事項・曲データ）" aria-label="設定を開く" aria-haspopup="dialog">
@@ -1461,13 +1461,13 @@ details.tool .inner{display:flex;flex-direction:column;gap:10px;margin-top:12px}
         const cs = e.chars.filter(c => c.textContent.trim() && !/^[「」『』（）()]$/.test(c.textContent));
         if (!cs.length || k <= 0) return [];
         const order = cs.map((c, i) => [Math.random(), i]).sort((a, b) => a[0] - b[0]).map(x => x[1]);
-        const GAP = 2400 / Math.max(.5, k), SPIN = 900, cycle = cs.length * GAP, f = SPIN / cycle;
+        const GAP = 2400 / Math.max(.5, k), SPIN = 550, cycle = cs.length * GAP, f = SPIN / cycle;
         return cs.map((c, i) => {
           const a = order.indexOf(i) * GAP / cycle, dir = i % 2 ? -1 : 1;
           return c.animate([
             { transform: "rotate(0deg) scale(1)", offset: 0 },
-            { transform: "rotate(0deg) scale(1)", offset: a },
-            { transform: `rotate(${dir * 180}deg) scale(1.18)`, offset: a + f / 2 },
+            { transform: "rotate(0deg) scale(1)", offset: a, easing: "cubic-bezier(.3,0,.6,1)" },
+            { transform: `rotate(${dir * 180}deg) scale(1.18)`, offset: a + f / 2, easing: "cubic-bezier(.2,.6,.3,1)" },
             { transform: `rotate(${dir * 360}deg) scale(1)`, offset: a + f },
             { transform: `rotate(${dir * 360}deg) scale(1)`, offset: 1 }],
             { duration: cycle, delay: 1800, iterations: Infinity, easing: "linear" });
