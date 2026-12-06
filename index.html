@@ -235,6 +235,13 @@ body.output.idlecursor{cursor:none}
 .aa.off .aaop,.aa.off .aalb{opacity:.55}
 .aastat{font-size:12px;padding:4px 10px;border-radius:999px;border:1px solid var(--line);color:var(--mute);white-space:nowrap}
 .aastat.run{border-color:#d71e2b;color:#fff;background:#d71e2b}
+.quitbtn{margin-left:8px}
+.qov{position:fixed;inset:0;z-index:80;background:rgba(0,0,0,.6);display:flex;align-items:center;justify-content:center}.qov[hidden]{display:none}
+.qbox{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:22px 24px;width:min(520px,92vw);box-shadow:0 20px 60px rgba(0,0,0,.6)}
+.qbox h2{margin:0 0 8px;font-size:18px;color:var(--ink)}.qbox p{margin:0 0 18px;color:var(--mute);font-size:14px;line-height:1.6}
+.qbtns{display:flex;flex-wrap:wrap;gap:8px;justify-content:flex-end}
+.qdone{position:fixed;inset:0;z-index:90;background:#07080c;display:flex;align-items:center;justify-content:center;text-align:center}.qdone[hidden]{display:none}
+.qdone b{display:block;font-size:22px;color:var(--ink);margin-bottom:8px}.qdone span{color:var(--mute);font-size:14px}
 .gear{display:inline-flex;align-items:center;gap:6px;margin-left:10px;padding:6px 12px;border-radius:8px;border:1px solid var(--line);background:var(--raise);color:var(--ink);font-size:13px;font-weight:500;cursor:pointer}
 .gear:hover{border-color:var(--sun);color:var(--sun)}
 .setov{position:fixed;inset:0;z-index:60}.setov[hidden]{display:none}
@@ -362,14 +369,28 @@ details.tool .inner{display:flex;flex-direction:column;gap:10px;margin-top:12px}
   <header class="bar">
     <div class="brand"><i></i>Effect&amp;Telop VJ-System</div>
     <span class="status" id="status">読み込み中…</span>
-    <span class="kbd" title="アプリのバージョン">V3.49</span>
+    <span class="kbd" title="アプリのバージョン">V3.50</span>
     <span class="spacer"></span>
     <span class="kbd">全画面中 <b>Space</b>表示/消去 <b>N</b>注意事項 <b>A</b>案内 <b>1</b><b>2</b>固定案内 <b>B</b>前に戻す <b>Esc</b>戻る</span>
     <button class="gear" id="setOpen" type="button" title="設定（表示・動画・案内・注意事項・曲データ）" aria-label="設定を開く" aria-haspopup="dialog">
       <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" d="M10.3 4.3c.4-1.7 2.9-1.7 3.4 0a1.7 1.7 0 0 0 2.6 1.1c1.5-.9 3.3.8 2.4 2.4a1.7 1.7 0 0 0 1 2.5c1.8.5 1.8 3 0 3.4a1.7 1.7 0 0 0-1 2.6c.9 1.5-.9 3.3-2.4 2.4a1.7 1.7 0 0 0-2.6 1c-.4 1.8-2.9 1.8-3.4 0a1.7 1.7 0 0 0-2.5-1c-1.6.9-3.3-.9-2.4-2.4a1.7 1.7 0 0 0-1.1-2.6c-1.7-.4-1.7-2.9 0-3.4a1.7 1.7 0 0 0 1.1-2.5c-.9-1.6.8-3.3 2.4-2.4a1.7 1.7 0 0 0 2.5-1.1z"/><circle cx="12" cy="12" r="3" fill="none" stroke="currentColor" stroke-width="1.8"/></svg>
       <span>設定</span>
     </button>
+    <button class="gear quitbtn" id="quitBtn" type="button" title="アプリを終了します（履歴を保存するか確認します）">⏻ <span>終了</span></button>
   </header>
+  <div class="qov" id="quitOv" hidden>
+    <div class="qbox" role="dialog" aria-modal="true" aria-labelledby="quitTitle">
+      <h2 id="quitTitle">アプリを終了します</h2>
+      <p id="quitMsg"></p>
+      <div class="qbtns" id="quitBtns">
+        <button class="btn primary" type="button" data-q="csv">CSV で保存して終了</button>
+        <button class="btn primary" type="button" data-q="txt">テキストで保存して終了</button>
+        <button class="btn danger" type="button" data-q="none">保存しないで終了</button>
+        <button class="btn ghost" type="button" data-q="cancel">キャンセル</button>
+      </div>
+    </div>
+  </div>
+  <div class="qdone" id="quitDone" hidden><div><b>終了しました</b><span>このウィンドウを閉じてください（右上の ✕）。</span></div></div>
 
   <!-- settings screen: everything that is not needed during the show lives here (opened with the gear button) -->
   <div class="setov" id="setov" hidden>
@@ -2240,7 +2261,7 @@ details.tool .inner{display:flex;flex-direction:column;gap:10px;margin-top:12px}
     closeSaveMenu(); saveHistoryFile(b.dataset.fmt);
   });
   function saveHistoryFile(fmt) {
-    if (!history.length) { toast("まだ記録はありません"); return; }
+    if (!history.length) { toast("まだ記録はありません"); return Promise.resolve(false); }
     const d = new Date(), stamp = `${d.getFullYear()}${pad2(d.getMonth() + 1)}${pad2(d.getDate())}`;
     let body, name, type;
     if (fmt === "txt") {
@@ -2260,7 +2281,7 @@ details.tool .inner{display:flex;flex-direction:column;gap:10px;margin-top:12px}
         ? ["", fmtDate(h.t), "", "", "", h.note] : [++no, fmtDate(h.t), h.title, h.work, h.artist, ""]).map(v => q(String(v ?? ""))).join(",")).join("\r\n") + "\r\n";
       name = `telop_history_${stamp}.csv`; type = "text/csv;charset=utf-8";
     }
-    saveAs(new Blob([body], { type }), name, fmt);
+    return saveAs(new Blob([body], { type }), name, fmt).then(ok => { if (ok) markHistSaved(); return ok; });
   }
   // 「名前を付けて保存」: the Windows save dialog (folder and file name can be chosen; the name is only a suggestion).
   // Browsers without it: ask for a file name, then the file goes to the Downloads folder.
@@ -2272,21 +2293,58 @@ details.tool .inner{display:flex;flex-direction:column;gap:10px;margin-top:12px}
           : { description: "CSV ファイル", accept: { "text/csv": [".csv"] } }] });
         const w = await h.createWritable(); await w.write(blob); await w.close();
         toast(`${h.name} を保存しました`);
-        return;
+        return true;
       } catch (e) {
-        if (e && e.name === "AbortError") return;   // cancelled in the dialog
+        if (e && e.name === "AbortError") return false;   // cancelled in the dialog
       }
     }
     const ext = fmt === "txt" ? ".txt" : ".csv";
     let n = prompt("保存するファイルの名前", name.replace(/\.[^.]+$/, ""));
-    if (n === null) return;
+    if (n === null) return false;
     n = (n.trim() || name.replace(/\.[^.]+$/, "")).replace(/[\\/:*?"<>|]/g, "_");
     if (!n.toLowerCase().endsWith(ext)) n += ext;
     const a = document.createElement("a");
     a.href = URL.createObjectURL(blob); a.download = n;
     document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 2000);
     toast(`${n} を保存しました（ダウンロード フォルダー）`);
+    return true;
   }
+
+  // ---------- quitting: ask whether to save the history first ----------
+  const HSKEY = LKEY + "-histsaved";
+  const histSig = () => history.length ? `${history.length}|${history[history.length - 1].t}|${history.map(h => h.note || h.title).join("/").length}` : "";
+  function markHistSaved() { try { localStorage.setItem(HSKEY, histSig()); } catch (e) {} }
+  const histUnsaved = () => { let v = ""; try { v = localStorage.getItem(HSKEY) || ""; } catch (e) {} return !!history.length && v !== histSig(); };
+  let quitting = false;
+  function openQuit() {
+    const n = history.filter(h => !isNote(h)).length;
+    $("#quitMsg").textContent = !history.length ? "履歴はありません。終了してよろしいですか？"
+      : histUnsaved() ? `履歴（${n} 曲）をファイルに保存しますか？` : `履歴（${n} 曲）は保存済みです。もう一度保存することもできます。`;
+    $("#quitBtns").querySelectorAll("[data-q=csv],[data-q=txt]").forEach(b => b.hidden = !history.length);
+    $("#quitBtns [data-q=none]").textContent = history.length ? "保存しないで終了" : "終了";
+    $("#quitOv").hidden = false;
+    $("#quitBtns").querySelector(history.length ? "[data-q=csv]" : "[data-q=none]").focus();
+  }
+  function quitNow() {
+    quitting = true;
+    try { outWin && !outWin.closed && outWin.close(); } catch (e) {}
+    try { navigator.sendBeacon("api/quit", ""); } catch (e) {}
+    $("#quitOv").hidden = true;
+    window.close();
+    setTimeout(() => { $("#quitDone").hidden = false; }, 300);   // the browser did not let the page close itself
+  }
+  $("#quitBtn").addEventListener("click", openQuit);
+  $("#quitBtns").addEventListener("click", async e => {
+    const b = e.target.closest("[data-q]"); if (!b) return;
+    const q = b.dataset.q;
+    if (q === "cancel") { $("#quitOv").hidden = true; return; }
+    if (q === "csv" || q === "txt") { const ok = await saveHistoryFile(q); if (!ok) return; }   // cancelled in the save dialog: stay
+    quitNow();
+  });
+  $("#quitOv").addEventListener("keydown", e => { if (e.key === "Escape") { e.stopPropagation(); $("#quitOv").hidden = true; } });
+  // closing the window with ✕ while the history has not been saved: the browser asks for confirmation
+  // (its own wording; use the 終了 button to save first)
+  if (!OUTPUT) window.addEventListener("beforeunload", e => { if (!quitting && histUnsaved()) { e.preventDefault(); e.returnValue = ""; } });
   $("#reloadBtn").addEventListener("click", async () => {
     try { await loadServer(); setPos = -1; render(); toast(`songs.csv を読み込みました（${songs.length} 曲）`); }
     catch (e) { toast("読み込めませんでした。アプリが止まっている可能性があります。いったん閉じて、Effect&Telop VJ-System を起動し直してください"); }
