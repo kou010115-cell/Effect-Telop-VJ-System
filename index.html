@@ -242,12 +242,12 @@ body.output.idlecursor{cursor:none}
 .stage.bg-video{background:#000}.stage.bg-video .vbg{display:block}
 .vbg video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;opacity:0;transition:opacity .85s ease}
 .vbg video.on{opacity:1}
-.stage.bg-video .telop .title,.stage.bg-video .telop .work,.stage.bg-video .telop .artist,.stage.bg-video .intro .v,.stage.bg-video .intro .k{text-shadow:0 0 .03em #000,0 0 .07em rgba(0,0,0,.95),0 0 .22em rgba(0,0,0,.85),0 .05em .5em rgba(0,0,0,.75)}
+.stage.shade .telop .title,.stage.shade .telop .work,.stage.shade .telop .artist,.stage.shade .intro .v,.stage.shade .intro .k{text-shadow:0 0 .03em #000,0 0 .07em rgba(0,0,0,.95),0 0 .22em rgba(0,0,0,.85),0 .05em .5em rgba(0,0,0,.75)}
 /* on an effect video (bright / white ones especially) a soft dark shade sits behind the telop so the white text stays
    readable; it fades in with the telop and out when it is taken off. Strength: setting 「文字の後ろの影」 */
 .scrim{position:absolute;inset:0;z-index:1;pointer-events:none;opacity:0;transition:opacity .6s ease;display:none;
   background:linear-gradient(to top,rgba(0,0,0,.9) 0%,rgba(0,0,0,.74) 28%,rgba(0,0,0,.38) 48%,rgba(0,0,0,0) 68%)}
-.stage.bg-video .scrim{display:block}
+.stage.shade .scrim{display:block}
 .stage.lay-center .scrim,.stage.tel-intro .scrim{background:radial-gradient(ellipse 62% 48% at 50% 50%,rgba(0,0,0,.82) 0%,rgba(0,0,0,.64) 45%,rgba(0,0,0,.28) 72%,rgba(0,0,0,0) 100%)}
 .stage.tel-on .scrim{opacity:var(--scrim,.85)}
 .pvsel{display:flex;align-items:center;gap:8px;width:100%;font-size:12.5px;color:var(--mute)}
@@ -342,7 +342,7 @@ details.tool .inner{display:flex;flex-direction:column;gap:10px;margin-top:12px}
   <header class="bar">
     <div class="brand"><i></i>Effect&amp;Telop VJ-System</div>
     <span class="status" id="status">読み込み中…</span>
-    <span class="kbd" title="アプリのバージョン">V3.29</span>
+    <span class="kbd" title="アプリのバージョン">V3.30</span>
     <span class="spacer"></span>
     <span class="kbd">全画面中 <b>Space</b>表示/消去 <b>N</b>注意事項 <b>A</b>案内 <b>1</b><b>2</b>固定案内 <b>B</b>前に戻す <b>Esc</b>戻る</span>
     <button class="gear" id="setOpen" type="button" title="設定（表示・動画・案内・注意事項・曲データ）" aria-label="設定を開く" aria-haspopup="dialog">
@@ -588,7 +588,7 @@ details.tool .inner{display:flex;flex-direction:column;gap:10px;margin-top:12px}
               <option value="1.2">大</option>
               <option value="1.45">特大</option>
             </select></div>
-          <div class="field"><label for="s-scrim">文字の後ろの影（エフェクト動画のとき）</label>
+          <div class="field"><label for="s-scrim">文字の後ろの影</label>
             <select id="s-scrim"><option value="0">なし</option><option value="0.55">弱め</option><option value="0.85" selected>標準</option><option value="1">強め</option></select></div>
           <div class="field"><label for="s-idle">表示中の動き</label>
             <select id="s-idle">
@@ -2165,6 +2165,7 @@ details.tool .inner{display:flex;flex-direction:column;gap:10px;margin-top:12px}
     const bg = dispMode();
     if (bg !== "telop") st.classList.add("bg-video"); else vHide();
     st.classList.toggle("mode-video", bg === "video");
+    st.classList.toggle("shade", bg !== "video");   // the shade behind the telop: with the effect video and with telop only
     tx("settings", { s: stageSettings() });
     if (!OUTPUT) { pvPost({ type: "settings", s: stageSettings() }); updatePreview(); }
     if (!OUTPUT) try { localStorage.setItem(LKEY + "-ui", JSON.stringify({ l: $("#s-layout").value, mode: bg, b: bg, a: $("#s-auto").value, it: $("#s-intro").value, sc: $("#s-scrim").value, m: $("#s-anim").value, i: $("#s-idle").value, lp: $("#s-loop").value, f: $("#s-font").value, ws: $("#s-wsize").value, ts: $("#s-tsize").value })); } catch (e) {}
