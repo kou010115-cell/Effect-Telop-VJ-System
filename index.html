@@ -344,7 +344,7 @@ details.tool .inner{display:flex;flex-direction:column;gap:10px;margin-top:12px}
   <header class="bar">
     <div class="brand"><i></i>Effect&amp;Telop VJ-System</div>
     <span class="status" id="status">読み込み中…</span>
-    <span class="kbd" title="アプリのバージョン">V3.33</span>
+    <span class="kbd" title="アプリのバージョン">V3.34</span>
     <span class="spacer"></span>
     <span class="kbd">全画面中 <b>Space</b>表示/消去 <b>N</b>注意事項 <b>A</b>案内 <b>1</b><b>2</b>固定案内 <b>B</b>前に戻す <b>Esc</b>戻る</span>
     <button class="gear" id="setOpen" type="button" title="設定（表示・動画・案内・注意事項・曲データ）" aria-label="設定を開く" aria-haspopup="dialog">
@@ -1029,7 +1029,17 @@ details.tool .inner{display:flex;flex-direction:column;gap:10px;margin-top:12px}
     if (document.fonts && document.fonts.ready) requestAnimationFrame(() => document.fonts.ready.then(fitAll));
     setTimeout(fitAll, 400);
   }
+  // Refits can happen while a motion is still opening up the letter spacing (エンドクレジット): measure as if that
+  // motion had finished, otherwise the wide spacing makes the title look too long and it is split into two lines,
+  // then snaps back to one line at the next refit.
   function fitAll() {
+    const held = [];
+    ["#tTitle", "#tWork", "#tArtist"].forEach(id => $(id).getAnimations().forEach(a => {
+      try { if (a.effect.getKeyframes().some(k => "letterSpacing" in k)) { held.push([a, a.currentTime]); a.currentTime = a.effect.getComputedTiming().endTime; } } catch (e) {}
+    }));
+    try { fitAllNow(); } finally { held.forEach(([a, ct]) => { try { a.currentTime = ct; } catch (e) {} }); }
+  }
+  function fitAllNow() {
     const st = $("#stage"), W = st.clientWidth, t = $("#telop");
     if (!W) return;
     const tw = Math.min(t.clientWidth || W * .9, W * .88);
@@ -1169,6 +1179,21 @@ details.tool .inner{display:flex;flex-direction:column;gap:10px;margin-top:12px}
   }
   const px2pct = (v, W) => (v / W * 100) + "%";
 
+  // the widest starting letter spacing (up to .3em) that keeps a line on as many lines as it has now: a long title
+  // opening up must not wrap onto an extra line and then snap back to one
+  const lineCount = el => { const r = document.createRange(); r.selectNodeContents(el); const fs = parseFloat(getComputedStyle(el).fontSize) || 16;
+    return new Set([...r.getClientRects()].filter(q => q.width > 0).map(q => Math.round(q.top / (fs * .6)))).size; };
+  function spreadFrom(el, base) {
+    if (!base || base === "normal") base = "0px";
+    const n0 = lineCount(el), keep = el.style.letterSpacing;
+    let pick = base;
+    for (const em of [.3, .22, .15, .1, .06, .03]) {
+      el.style.letterSpacing = `calc(${base} + ${em}em)`;
+      if (lineCount(el) <= n0) { pick = `calc(${base} + ${em}em)`; break; }
+    }
+    el.style.letterSpacing = keep;
+    return pick;
+  }
   const PATTERNS = [
     { name: "アセンブル",   // letters gather from close by, tilted, and settle with a little wobble
       in: e => {
@@ -1276,10 +1301,11 @@ details.tool .inner{display:flex;flex-direction:column;gap:10px;margin-top:12px}
 
     { name: "エンドクレジット",   // lines rise out of a soft blur one by one, letter spacing closing in
       in: e => rows(e).map((el, i) => {
-        const ls = getComputedStyle(el === e.meta ? e.work : el).letterSpacing;
         const target = el === e.meta ? e.work : el;
-        if (target !== el) A(target, [{ letterSpacing: ".3em" }, { letterSpacing: ls }], { duration: 1600, delay: i * 550, easing: "cubic-bezier(.25,.6,.3,1)" });
-        return A(el, [{ opacity: 0, filter: "blur(.8cqw)", ...(target === el ? { letterSpacing: ".3em" } : {}) }, { opacity: 1, filter: "blur(0cqw)", ...(target === el ? { letterSpacing: ls } : {}) }], { duration: 1600, delay: i * 550, easing: "cubic-bezier(.25,.6,.3,1)" });
+        const ls = getComputedStyle(target).letterSpacing;
+        const wide = spreadFrom(target, ls);   // as wide as it can open without wrapping onto another line
+        if (target !== el) A(target, [{ letterSpacing: wide }, { letterSpacing: ls }], { duration: 1600, delay: i * 550, easing: "cubic-bezier(.25,.6,.3,1)" });
+        return A(el, [{ opacity: 0, filter: "blur(.8cqw)", ...(target === el ? { letterSpacing: wide } : {}) }, { opacity: 1, filter: "blur(0cqw)", ...(target === el ? { letterSpacing: ls } : {}) }], { duration: 1600, delay: i * 550, easing: "cubic-bezier(.25,.6,.3,1)" });
       }),
       idle: (e, k) => [L(e.title, [{ textShadow: BASE_SHADOW }, { textShadow: GLOW(.45 * k) }], { duration: 2600 })],
       out: e => rows(e).map(el => A(el, [{ opacity: 1, filter: "blur(0cqw)" }, { opacity: 0, filter: "blur(.6cqw)" }], { duration: 550, easing: "ease-in" })) },
