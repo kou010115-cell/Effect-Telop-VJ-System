@@ -196,6 +196,13 @@ body.output.idlecursor{cursor:none}
 .stage .telop.term .artist:not(.cur)::after{content:none}
 .stage .telop.term .meta::before{font-family:var(--sf),"Yu Gothic UI","Meiryo",sans-serif;font-size:calc(4.3cqw * var(--ws,1));margin-right:-.7cqw}
 .stage.lay-center .telop.term .meta::before{font-size:calc(4.75cqw * var(--ws,1))}
+/* terminal: green phosphor CRT */
+.stage .telop.crt .title,.stage .telop.crt .work,.stage .telop.crt .artist{color:#86ffae;text-shadow:0 0 .1em rgba(90,255,150,.9),0 0 .45em rgba(40,255,120,.35)!important}
+.stage .telop.crt .meta::before,.stage .telop.crt .title::before,.stage .telop.crt .artist::before{color:#86ffae}
+.stage .telop.crt .artist.bcur::after{content:"";display:inline-block;flex:none;width:.55em;height:.95em;margin-left:.2em;background:#86ffae;box-shadow:0 0 .3em rgba(90,255,150,.8);animation:blink .8s steps(1) infinite}
+.stage .telop.crt{transform-origin:50% 50%}
+.fx .tscan{opacity:0;pointer-events:none;background:repeating-linear-gradient(to bottom,rgba(0,0,0,0) 0,rgba(0,0,0,0) .3cqw,rgba(0,0,0,.32) .45cqw);box-shadow:inset 0 0 2cqw rgba(40,255,120,.12);border-radius:.6cqw;transform-origin:50% 50%}
+.fx .tboot{position:absolute;white-space:pre;font-family:"Consolas","BIZ UDGothic","MS Gothic",monospace;font-size:2.4cqw;color:#86ffae;text-shadow:0 0 .3em rgba(90,255,150,.8);transform:translateY(-50%);text-align:center}
 /* no prompt on a line that has nothing in it (no work / no artist) */
 .stage .telop.term.nowork .meta::before,.stage .telop.term.noartist .artist::before{content:none;display:none}
 .fx .cline{background:var(--sun);border-radius:9px;box-shadow:0 0 .8cqw rgba(255,178,26,.45);transform:scaleY(0);transform-origin:center}
@@ -355,7 +362,7 @@ details.tool .inner{display:flex;flex-direction:column;gap:10px;margin-top:12px}
   <header class="bar">
     <div class="brand"><i></i>Effect&amp;Telop VJ-System</div>
     <span class="status" id="status">読み込み中…</span>
-    <span class="kbd" title="アプリのバージョン">V3.45</span>
+    <span class="kbd" title="アプリのバージョン">V3.46</span>
     <span class="spacer"></span>
     <span class="kbd">全画面中 <b>Space</b>表示/消去 <b>N</b>注意事項 <b>A</b>案内 <b>1</b><b>2</b>固定案内 <b>B</b>前に戻す <b>Esc</b>戻る</span>
     <button class="gear" id="setOpen" type="button" title="設定（表示・動画・案内・注意事項・曲データ）" aria-label="設定を開く" aria-haspopup="dialog">
@@ -1356,19 +1363,46 @@ details.tool .inner{display:flex;flex-direction:column;gap:10px;margin-top:12px}
         ...(e.work.querySelector(".wch") ? [] : [A(e.meta, [SHOW, { opacity: 0, transform: "translateY(.6em)" }], { duration: 300, easing: IN })]),
         A(e.artist, [SHOW, { opacity: 0, transform: "translateY(.6em)" }], { duration: 300, easing: IN })] },
 
-    { name: "ターミナル",   // each line is typed after an orange prompt, like commands on a terminal
+    { name: "ターミナル",   // a green CRT terminal: a loading bar runs, then each line is printed at once with a flicker
+      // (not typed letter by letter like the typewriter); a block cursor blinks, lines glitch now and then, and on
+      // leaving the screen switches off like an old monitor
       in: e => {
-        e.t.classList.add("term"); fitAll();
+        e.t.classList.add("term", "crt"); fitAll();
         e.chars = [...e.title.querySelectorAll(".ch")];
-        const W = [...e.work.textContent].length, Ar = [...e.artist.textContent].length, n = e.chars.length, sp = 42;
-        const t0 = 250, t1 = t0 + W * sp + 260, t2 = t1 + n * sp * 1.4 + 260;
+        const s = e.stage.getBoundingClientRect();
+        const rs = rows(e).map(r => r.getBoundingClientRect()).filter(r => r.width > 0 && r.height > 0);
+        const l = Math.min(...rs.map(r => r.left)), r = Math.max(...rs.map(r => r.right)), t = Math.min(...rs.map(r => r.top)), b = Math.max(...rs.map(r => r.bottom));
+        const px = s.width * .02, py = s.height * .025;
+        const scan = fxEl(e, "tscan", { left: px2pct(l - s.left - px, s.width), top: px2pct(t - s.top - py, s.height), width: px2pct(r - l + px * 2, s.width), height: px2pct(b - t + py * 2, s.height) });
+        scan.dataset.keep = "1";
+        const boot = fxEl(e, "tboot", { left: px2pct(e.center ? 0 : l - s.left, s.width), right: e.center ? "0" : "auto", top: px2pct((t + b) / 2 - s.top, s.height) });
+        const CMD = "> load now_playing", BAR = 16;
+        const flick = (el, d) => A(el, [{ opacity: 0, transform: "translateX(-.25em)" }, { opacity: 1, transform: "translateX(.08em)", offset: .18 }, { opacity: .2, offset: .34 },
+          { opacity: 1, transform: "translateX(0em)", offset: .5 }, { opacity: .55, offset: .7 }, { opacity: 1, transform: "translateX(0em)" }], { duration: 320, delay: d, easing: "linear" });
         return [
-          A(e.meta, [{ opacity: 0 }, { opacity: 1 }], { duration: 1, delay: t0, easing: "linear" }), typeText(e.work, W * sp, t0, "cur"),
-          A(e.title, [{ opacity: 0 }, { opacity: 1 }], { duration: 1, delay: t1, easing: "linear" }), typeChars(e, n * sp * 1.4, t1, "ucur"),
-          A(e.artist, [{ opacity: 0 }, { opacity: 1 }], { duration: 1, delay: t2, easing: "linear" }), typeText(e.artist, Ar * sp, t2, "cur", true)];
+          A(scan, [{ opacity: 0 }, { opacity: 1 }], { duration: 300, easing: "linear" }),
+          tick(boot, 1250, (p, ms) => {
+            if (ms < 420) boot.textContent = CMD.slice(0, Math.ceil(ms / 420 * CMD.length)) + "█";
+            else if (ms < 1050) { const k = Math.min(1, (ms - 420) / 600), f = Math.round(k * BAR); boot.textContent = `[${"█".repeat(f)}${"░".repeat(BAR - f)}] ${String(Math.round(k * 100)).padStart(3)}%`; }
+            else boot.textContent = `[${"█".repeat(BAR)}] OK`;
+          }, { end: () => { boot.textContent = ""; } }),
+          A(boot, [{ opacity: 1 }, { opacity: 1, offset: .9 }, { opacity: 0 }], { duration: 1300, easing: "linear" }),
+          flick(e.meta, 1300), flick(e.title, 1500), flick(e.artist, 1700),
+          tick(e.artist, 1, () => {}, { delay: 2000, end: () => { if (e.t.classList.contains("crt")) e.artist.classList.add("bcur"); } })];
       },
-      idle: () => [],
-      out: e => [e.artist, e.title, e.meta].map((el, i) => A(el, [{ opacity: 1 }, { opacity: 0 }], { duration: 1, delay: i * 90, easing: "linear" })) },
+      // now and then one line jumps sideways for a moment, and the scan lines roll slowly
+      idle: (e, k) => k > 0 ? [
+        ...rows(e).map((el, i) => el.animate([{ transform: "translateX(0em)" }, { transform: "translateX(0em)", offset: .9 }, { transform: `translateX(${.09 * k}em)`, offset: .915 },
+          { transform: `translateX(${-.06 * k}em)`, offset: .93 }, { transform: "translateX(0em)", offset: .945 }, { transform: "translateX(0em)" }],
+          { duration: 2600 + i * 900, delay: 800 + i * 700, iterations: Infinity, easing: "linear" })),
+        ...[...e.fx.querySelectorAll(".tscan")].map(sc => sc.animate([{ backgroundPosition: "0 0" }, { backgroundPosition: "0 .9cqw" }], { duration: 900, iterations: Infinity, easing: "linear" }))] : [],
+      // switch-off: the picture squeezes into a bright line, then into a dot
+      out: e => {
+        e.artist.classList.remove("bcur");
+        const sq = [{ transform: "scale(1,1)", filter: "brightness(1)" }, { transform: "scale(1,.04)", filter: "brightness(2.6)", offset: .55 }, { transform: "scale(0,.04)", filter: "brightness(3)" }];
+        return [A(e.t, sq, { duration: 520, easing: "cubic-bezier(.5,0,.8,.4)" }),
+          ...[...e.fx.querySelectorAll(".tscan")].map(sc => A(sc, sq, { duration: 520, easing: "cubic-bezier(.5,0,.8,.4)" }))];
+      } },
 
     { name: "エンドクレジット",   // lines rise out of a soft blur one by one, letter spacing closing in
       in: e => rows(e).map((el, i) => {
@@ -1591,7 +1625,7 @@ details.tool .inner{display:flex;flex-direction:column;gap:10px;margin-top:12px}
     resetDeco();
   }
   function resetDeco() {
-    $("#telop").classList.remove("term");
+    $("#telop").classList.remove("term", "crt"); $("#tArtist").classList.remove("bcur");
     $("#tTitle").classList.remove("caret", "ucur"); $("#tWork").classList.remove("cur", "tcaret"); $("#tArtist").classList.remove("cur", "tcaret");
     $("#tTitle").querySelectorAll(".ch").forEach(c => { c.style.display = ""; c.style.color = ""; });
     const wk = $("#tWork"); if (wk.querySelector(".wch")) setLines(wk, wk.dataset.full ?? wk.textContent);
