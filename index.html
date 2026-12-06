@@ -362,7 +362,7 @@ details.tool .inner{display:flex;flex-direction:column;gap:10px;margin-top:12px}
   <header class="bar">
     <div class="brand"><i></i>Effect&amp;Telop VJ-System</div>
     <span class="status" id="status">読み込み中…</span>
-    <span class="kbd" title="アプリのバージョン">V3.46</span>
+    <span class="kbd" title="アプリのバージョン">V3.47</span>
     <span class="spacer"></span>
     <span class="kbd">全画面中 <b>Space</b>表示/消去 <b>N</b>注意事項 <b>A</b>案内 <b>1</b><b>2</b>固定案内 <b>B</b>前に戻す <b>Esc</b>戻る</span>
     <button class="gear" id="setOpen" type="button" title="設定（表示・動画・案内・注意事項・曲データ）" aria-label="設定を開く" aria-haspopup="dialog">
@@ -592,7 +592,7 @@ details.tool .inner{display:flex;flex-direction:column;gap:10px;margin-top:12px}
               <option value="p4">パターン4：キネティック（立体で流れ込む）</option>
               <option value="p5">パターン5：ウェーブ</option>
               <option value="p6">パターン6：ターミナル</option>
-              <option value="p7">パターン7：エンドクレジット</option>
+              <option value="p7">パターン7：ソフトフォーカス（ぼかしから浮かぶ）</option>
               <option value="p8">パターン8：アンダーライン（下線）</option>
               <option value="p9">パターン9：シネマ（1行ずつ）</option>
               <option value="p10">パターン10：グリッチ</option>
@@ -600,6 +600,7 @@ details.tool .inner{display:flex;flex-direction:column;gap:10px;margin-top:12px}
               <option value="p12">パターン12：カード（オレンジのライン）</option>
               <option value="p13">パターン13：クロス（左右から集まる）</option>
               <option value="p14">パターン14：ピンホイール（回転しながら出る）</option>
+              <option value="p15">パターン15：エンドクレジット（下から上へ流れる）</option>
             </select></div>
           <div class="field"><label for="s-font">文字（フォント）</label>
             <select id="s-font">
@@ -1063,7 +1064,7 @@ details.tool .inner{display:flex;flex-direction:column;gap:10px;margin-top:12px}
     if (document.fonts && document.fonts.ready) requestAnimationFrame(() => document.fonts.ready.then(fitAll));
     setTimeout(fitAll, 400);
   }
-  // Refits can happen while a motion is still opening up the letter spacing (エンドクレジット): measure as if that
+  // Refits can happen while a motion is still opening up the letter spacing (ソフトフォーカス): measure as if that
   // motion had finished, otherwise the wide spacing makes the title look too long and it is split into two lines,
   // then snaps back to one line at the next refit.
   function fitAll() {
@@ -1399,12 +1400,12 @@ details.tool .inner{display:flex;flex-direction:column;gap:10px;margin-top:12px}
       // switch-off: the picture squeezes into a bright line, then into a dot
       out: e => {
         e.artist.classList.remove("bcur");
-        const sq = [{ transform: "scale(1,1)", filter: "brightness(1)" }, { transform: "scale(1,.04)", filter: "brightness(2.6)", offset: .55 }, { transform: "scale(0,.04)", filter: "brightness(3)" }];
+        const sq = [{ scale: "1 1", filter: "brightness(1)" }, { scale: "1 .04", filter: "brightness(2.6)", offset: .55 }, { scale: "0 .04", filter: "brightness(3)" }];
         return [A(e.t, sq, { duration: 520, easing: "cubic-bezier(.5,0,.8,.4)" }),
           ...[...e.fx.querySelectorAll(".tscan")].map(sc => A(sc, sq, { duration: 520, easing: "cubic-bezier(.5,0,.8,.4)" }))];
       } },
 
-    { name: "エンドクレジット",   // lines rise out of a soft blur one by one, letter spacing closing in
+    { name: "ソフトフォーカス",   // (was エンドクレジット until V3.47) lines rise out of a soft blur one by one, letter spacing closing in
       in: e => rows(e).map((el, i) => {
         const target = el === e.meta ? e.work : el;
         const ls = getComputedStyle(target).letterSpacing;
@@ -1557,6 +1558,21 @@ details.tool .inner{display:flex;flex-direction:column;gap:10px;margin-top:12px}
         A(e.meta, [SHOW, { opacity: 0, transform: "rotate(-6deg) scale(.6)" }], { duration: 400, easing: IN }),
         A(e.artist, [SHOW, { opacity: 0, transform: "rotate(6deg) scale(.6)" }], { duration: 400, easing: IN }),
         ...e.chars.map((c, i) => A(c, [SHOW, { opacity: 0, transform: `rotate(${i % 2 ? 360 : -360}deg) scale(0)` }], { duration: 550, delay: i * 40, easing: IN }))] },
+
+    { name: "エンドクレジット",   // like a film's end credits: the three lines roll up from below the screen and stop in place;
+      // leaving, they keep rolling up and out of the top of the screen
+      in: e => {
+        const s = e.stage.getBoundingClientRect(), r = e.t.getBoundingClientRect();
+        const dist = s.bottom - r.top + s.height * .02, speed = s.height * .16;   // 16% of the screen height per second
+        return [vis(e.title), vis(e.meta), vis(e.artist),
+          A(e.t, [{ translate: `0 ${dist}px` }, { translate: "0 0px" }], { duration: Math.max(1600, dist / speed * 1000), easing: "cubic-bezier(.25,.1,.35,1)" })];
+      },
+      idle: () => [],
+      out: e => {
+        const s = e.stage.getBoundingClientRect(), r = e.t.getBoundingClientRect();
+        const dist = r.bottom - s.top + s.height * .02, speed = s.height * .3;
+        return [A(e.t, [{ translate: "0 0px" }, { translate: `0 ${-dist}px` }], { duration: Math.max(1200, dist / speed * 1000), easing: "cubic-bezier(.45,0,.75,.9)" })];
+      } },
   ];
 
   let idleAnims = [];
