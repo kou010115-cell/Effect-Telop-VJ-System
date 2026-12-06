@@ -157,7 +157,7 @@ body.output.idlecursor{cursor:none}
 .stage[data-font="dela"]{--tf:"AT Dela Gothic One";--sf:"AT Zen Kaku Gothic"}
 .telop .work{font-family:var(--sf),"Yu Gothic UI","Meiryo",sans-serif;font-weight:400;font-size:calc(4.3cqw * var(--ws,1) * var(--fit,1));text-wrap:balance;line-break:strict;line-height:1.25;letter-spacing:.02em;color:#fff;text-shadow:0 0 .14em rgba(0,0,0,.6),0 .15cqw .45cqw rgba(0,0,0,.75)}
 .telop .title{font-family:var(--tf),"Yu Gothic UI","Meiryo",sans-serif;font-weight:400;font-size:calc(6cqw * var(--ts,1) * var(--fit,1));line-height:1.18;letter-spacing:.03em;color:#fff;text-wrap:balance;max-width:88cqw;text-shadow:0 0 .12em rgba(0,0,0,.55),0 .2cqw .7cqw rgba(0,0,0,.65);opacity:0}
-.telop .artist{display:flex;align-items:center;text-wrap:balance;line-break:strict;gap:1.2cqw;font-family:var(--sf),"Yu Gothic UI","Meiryo",sans-serif;font-weight:400;font-size:calc(3.3cqw * var(--fit,1));letter-spacing:.03em;color:#fff;text-shadow:0 0 .14em rgba(0,0,0,.6),0 .15cqw .45cqw rgba(0,0,0,.75);opacity:0}
+.telop .artist{display:flex;align-items:center;text-wrap:balance;line-break:strict;word-break:keep-all;overflow-wrap:anywhere;gap:1.2cqw;font-family:var(--sf),"Yu Gothic UI","Meiryo",sans-serif;font-weight:400;font-size:calc(3.3cqw * var(--fit,1));letter-spacing:.03em;color:#fff;text-shadow:0 0 .14em rgba(0,0,0,.6),0 .15cqw .45cqw rgba(0,0,0,.75);opacity:0}
 .telop .artist::before{content:"";width:5cqw;height:.45cqw;background:linear-gradient(90deg,var(--sun),var(--flare))}
 
 /* center layout */
@@ -344,7 +344,7 @@ details.tool .inner{display:flex;flex-direction:column;gap:10px;margin-top:12px}
   <header class="bar">
     <div class="brand"><i></i>Effect&amp;Telop VJ-System</div>
     <span class="status" id="status">読み込み中…</span>
-    <span class="kbd" title="アプリのバージョン">V3.34</span>
+    <span class="kbd" title="アプリのバージョン">V3.35</span>
     <span class="spacer"></span>
     <span class="kbd">全画面中 <b>Space</b>表示/消去 <b>N</b>注意事項 <b>A</b>案内 <b>1</b><b>2</b>固定案内 <b>B</b>前に戻す <b>Esc</b>戻る</span>
     <button class="gear" id="setOpen" type="button" title="設定（表示・動画・案内・注意事項・曲データ）" aria-label="設定を開く" aria-haspopup="dialog">
