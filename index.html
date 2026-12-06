@@ -196,7 +196,7 @@ body.output.idlecursor{cursor:none}
 .stage.lay-center .telop.term .meta::before{font-size:calc(4.75cqw * var(--ws,1))}
 /* no prompt on a line that has nothing in it (no work / no artist) */
 .stage .telop.term.nowork .meta::before,.stage .telop.term.noartist .artist::before{content:none;display:none}
-.fx .card{background:rgba(8,9,14,.84);border-left:.55cqw solid var(--sun);box-shadow:0 1cqw 3cqw rgba(0,0,0,.35);transform:scaleX(0)}
+.fx .cline{background:var(--sun);border-radius:9px;box-shadow:0 0 .8cqw rgba(255,178,26,.45);transform:scaleY(0);transform-origin:center}
 /* announcement: red label */
 .announce .ap{background:#d71e2b;border-radius:.3cqw;box-shadow:0 .4cqw 1.6cqw rgba(0,0,0,.35);padding:1cqh 2.6cqw}
 /* fixed announcements 1 / 2: text only, scrolling from right to left (a ticker) */
@@ -353,7 +353,7 @@ details.tool .inner{display:flex;flex-direction:column;gap:10px;margin-top:12px}
   <header class="bar">
     <div class="brand"><i></i>Effect&amp;Telop VJ-System</div>
     <span class="status" id="status">読み込み中…</span>
-    <span class="kbd" title="アプリのバージョン">V3.39</span>
+    <span class="kbd" title="アプリのバージョン">V3.40</span>
     <span class="spacer"></span>
     <span class="kbd">全画面中 <b>Space</b>表示/消去 <b>N</b>注意事項 <b>A</b>案内 <b>1</b><b>2</b>固定案内 <b>B</b>前に戻す <b>Esc</b>戻る</span>
     <button class="gear" id="setOpen" type="button" title="設定（表示・動画・案内・注意事項・曲データ）" aria-label="設定を開く" aria-haspopup="dialog">
@@ -588,7 +588,7 @@ details.tool .inner{display:flex;flex-direction:column;gap:10px;margin-top:12px}
               <option value="p9">パターン9：シネマ（1行ずつ）</option>
               <option value="p10">パターン10：グリッチ</option>
               <option value="p11">パターン11：デコード（文字化けから復元）</option>
-              <option value="p12">パターン12：カード（暗い箱）</option>
+              <option value="p12">パターン12：カード（オレンジのライン）</option>
               <option value="p13">パターン13：クロス（左右から集まる）</option>
               <option value="p14">パターン14：ピンホイール（回転しながら出る）</option>
             </select></div>
@@ -1404,23 +1404,23 @@ details.tool .inner{display:flex;flex-direction:column;gap:10px;margin-top:12px}
         return [sc, ...rows(e).map(el => A(el, [{ opacity: 1 }, { opacity: 1, offset: .6 }, { opacity: 0 }], { duration: 420, easing: "linear" }))];
       } },
 
-    { name: "カード",   // a dark card with an orange edge opens, and the lines slide in on it
+    { name: "カード",   // just an orange line at the left of the text: it grows up and down from the middle, the lines slide in
+      // beside it, and while shown it slowly stretches and shrinks
       in: e => {
         const s = e.stage.getBoundingClientRect();
         const rs = rows(e).map(r => r.getBoundingClientRect()).filter(r => r.width > 0 && r.height > 0);
-        const l = Math.min(...rs.map(r => r.left)), r = Math.max(...rs.map(r => r.right)), t = Math.min(...rs.map(r => r.top)), b = Math.max(...rs.map(r => r.bottom));
-        const px = s.width * .026, py = s.height * .03;
-        const box = fxEl(e, "card", { left: px2pct(l - s.left - px, s.width), top: px2pct(t - s.top - py, s.height), width: px2pct(r - l + px * 2, s.width), height: px2pct(b - t + py * 2, s.height) });
-        box.dataset.keep = "1";
-        const bo = e.center ? "center" : "left center";
+        const l = Math.min(...rs.map(r => r.left)), t = Math.min(...rs.map(r => r.top)), b = Math.max(...rs.map(r => r.bottom));
+        const px = s.width * .022, py = s.height * .02, w = s.width * .0055;
+        const bar = fxEl(e, "cline", { left: px2pct(l - s.left - px - w, s.width), top: px2pct(t - s.top - py, s.height), width: px2pct(w, s.width), height: px2pct(b - t + py * 2, s.height) });
+        bar.dataset.keep = "1";
         return [
-          A(box, [{ opacity: 1, transform: "scaleX(0)", transformOrigin: bo }, { opacity: 1, transform: "scaleX(1)", transformOrigin: bo }], { duration: 550 }),
-          ...rows(e).map((el, i) => A(el, [{ opacity: 0, transform: "translateX(-1.2em)" }, SHOW], { duration: 600, delay: 330 + i * 110 }))];
+          A(bar, [{ opacity: 1, transform: "scaleY(0)" }, { opacity: 1, transform: "scaleY(1)" }], { duration: 650 }),
+          ...rows(e).map((el, i) => A(el, [{ opacity: 0, transform: "translateX(-1.2em)" }, SHOW], { duration: 600, delay: 380 + i * 110 }))];
       },
-      idle: (e, k) => [...e.fx.querySelectorAll(".card")].map(b => L(b, [{ borderLeftColor: ORANGE }, { borderLeftColor: k > 0 ? "#ff7a45" : ORANGE }], { duration: 1600 })),
+      idle: (e, k) => [...e.fx.querySelectorAll(".cline")].map(b => L(b, [{ transform: "scaleY(1)" }, { transform: `scaleY(${1 - .3 * k})` }], { duration: 1800 })),
       out: e => [
-        ...rows(e).map(el => A(el, [SHOW, { opacity: 0 }], { duration: 220, easing: IN })),
-        ...[...e.fx.querySelectorAll(".card")].map(b => A(b, [{ transform: "scaleX(1)", transformOrigin: "right center" }, { transform: "scaleX(0)", transformOrigin: "right center" }], { duration: 380, delay: 150, easing: IN }))] },
+        ...rows(e).map(el => A(el, [SHOW, { opacity: 0, transform: "translateX(-.6em)" }], { duration: 300, easing: IN })),
+        ...[...e.fx.querySelectorAll(".cline")].map(b => A(b, [{ opacity: 1, transform: "scaleY(1)" }, { opacity: 1, transform: "scaleY(0)" }], { duration: 450, delay: 150, easing: IN }))] },
 
     { name: "クロス",   // the title's letters stream in from both sides and meet in the middle; work from the right, artist from the left
       in: e => {
