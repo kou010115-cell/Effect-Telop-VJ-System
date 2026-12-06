@@ -353,7 +353,7 @@ details.tool .inner{display:flex;flex-direction:column;gap:10px;margin-top:12px}
   <header class="bar">
     <div class="brand"><i></i>Effect&amp;Telop VJ-System</div>
     <span class="status" id="status">読み込み中…</span>
-    <span class="kbd" title="アプリのバージョン">V3.41</span>
+    <span class="kbd" title="アプリのバージョン">V3.42</span>
     <span class="spacer"></span>
     <span class="kbd">全画面中 <b>Space</b>表示/消去 <b>N</b>注意事項 <b>A</b>案内 <b>1</b><b>2</b>固定案内 <b>B</b>前に戻す <b>Esc</b>戻る</span>
     <button class="gear" id="setOpen" type="button" title="設定（表示・動画・案内・注意事項・曲データ）" aria-label="設定を開く" aria-haspopup="dialog">
@@ -1228,17 +1228,17 @@ details.tool .inner{display:flex;flex-direction:column;gap:10px;margin-top:12px}
           { opacity: 1, transform: `translate(0em,0em) rotate(${rnd(-12, 12)}deg) scale(1.06)`, offset: .6 },
           { opacity: 1, transform: `translate(0em,0em) rotate(${rnd(-4, 4)}deg) scale(1)`, offset: .8 },
           { opacity: 1, transform: "translate(0em,0em) rotate(0deg) scale(1)" }],
-          { duration: 1000, delay: i * 45, fill: "both", easing: "cubic-bezier(.2,.8,.3,1)" })));
-        const d = 200 + e.chars.length * 30;
-        out.push(A(e.meta, [{ opacity: 0, transform: "translateY(-.6em)" }, SHOW], { duration: 700, delay: d }));
-        out.push(A(e.artist, [{ opacity: 0, transform: "translateY(.6em)" }, SHOW], { duration: 700, delay: d + 150 }));
+          { duration: 1800, delay: i * 80, fill: "both", easing: "cubic-bezier(.2,.8,.3,1)" })));
+        const d = 450 + e.chars.length * 55;
+        out.push(A(e.meta, [{ opacity: 0, transform: "translateY(-.6em)" }, SHOW], { duration: 1200, delay: d }));
+        out.push(A(e.artist, [{ opacity: 0, transform: "translateY(.6em)" }, SHOW], { duration: 1200, delay: d + 250 }));
         return out;
       },
       idle: (e, k) => e.chars.map((c, i) => L(c, [{ transform: "rotate(0deg) translateY(0em)" }, { transform: `rotate(${rnd(-5, 5) * k}deg) translateY(${-rnd(.02, .07) * k}em)` }], { duration: rnd(1100, 1800), delay: i * 60 })),
       out: e => [
-        ...e.chars.map(c => A(c, [SHOW, { opacity: 0, transform: `translate(${rnd(-1.2, 1.2)}em,${rnd(-1, 1)}em) rotate(${rnd(-40, 40)}deg) scale(.6)` }], { duration: 380, delay: rnd(0, 120), easing: IN })),
-        A(e.meta, [SHOW, { opacity: 0, transform: "translateY(-.4em)" }], { duration: 300, easing: IN }),
-        A(e.artist, [SHOW, { opacity: 0, transform: "translateY(.4em)" }], { duration: 300, easing: IN })] },
+        ...e.chars.map(c => A(c, [SHOW, { opacity: 0, transform: `translate(${rnd(-1.2, 1.2)}em,${rnd(-1, 1)}em) rotate(${rnd(-40, 40)}deg) scale(.6)` }], { duration: 850, delay: rnd(0, 300), easing: IN })),
+        A(e.meta, [SHOW, { opacity: 0, transform: "translateY(-.4em)" }], { duration: 750, easing: IN }),
+        A(e.artist, [SHOW, { opacity: 0, transform: "translateY(.4em)" }], { duration: 750, easing: IN })] },
 
     { name: "フライイン",   // letters fly in from all over the screen, spinning, and line up
       in: e => {
